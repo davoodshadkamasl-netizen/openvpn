@@ -105,6 +105,16 @@ internal fun splitTunnelLeakWarning(settings: AppSettings): String? {
 }
 
 /**
+ * Android lockdown changes what happens to apps excluded from the VPN:
+ * without lockdown they may use the underlying network; with lockdown Android
+ * may block them. Do not describe bypass as unconditional direct networking.
+ */
+internal fun splitTunnelLockdownCaveat(): String =
+    "Android enforces per-app routing. When lockdown is off, apps that bypass the tunnel may use " +
+        "the underlying network and expose their traffic. When lockdown is on, Android may block " +
+        "those apps instead. This app does not control Android's lockdown policy."
+
+/**
  * Number of installed apps whose traffic bypasses the tunnel for the current
  * policy, or `null` when the installed list has not been loaded yet.
  */
@@ -388,8 +398,7 @@ fun SplitTunnelScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Routing is enforced by Android's VpnService. Apps that bypass the tunnel " +
-                            "use the underlying network directly and are not protected by the VPN.",
+                        text = splitTunnelLockdownCaveat(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

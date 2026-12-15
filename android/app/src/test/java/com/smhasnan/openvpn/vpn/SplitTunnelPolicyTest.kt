@@ -1,6 +1,7 @@
 ﻿package com.smhasnan.openvpn.vpn
 
 import com.smhasnan.openvpn.settings.SplitTunnelMode
+import com.smhasnan.openvpn.ui.splitTunnelLockdownCaveat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -122,6 +123,16 @@ class SplitTunnelPolicyTest {
     @Test
     fun includeWarningUsesSingularForOneApp() {
         assertTrue(SplitTunnelPolicy.warning(SplitTunnelMode.INCLUDE_SELECTED, 1)!!.contains("Only 1 selected app "))
+    }
+
+    @Test
+    fun lockdownCaveatExplainsBothAndroidOutcomes() {
+        val text = splitTunnelLockdownCaveat()
+        assertTrue(text.contains("when lockdown is off", ignoreCase = true))
+        assertTrue(text.contains("underlying network", ignoreCase = true))
+        assertTrue(text.contains("when lockdown is on", ignoreCase = true))
+        assertTrue(text.contains("Android may block", ignoreCase = true))
+        assertTrue(text.contains("does not control", ignoreCase = true))
     }
 
     @Test
