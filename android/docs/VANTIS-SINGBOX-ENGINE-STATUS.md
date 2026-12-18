@@ -73,6 +73,8 @@ Fixed in commit `79b7700dcf55abb8774bda137477125efa4ef599`:
 
 This is a source-level correctness fix, not evidence of runtime connection. The exact pinned AAR must still be exercised by the local Android build and device tests.
 
+A follow-up diff review found one remaining `excludePackage` call site still constructing the adapter from an iterator. It was corrected in commit `7b97e048f02c9ebfbd9f45a13ad7a7c1cad1b23b`; all `StringArray` call sites now pass sized lists.
+
 ## Explicitly not verified
 
 The following must not be represented as completed:
