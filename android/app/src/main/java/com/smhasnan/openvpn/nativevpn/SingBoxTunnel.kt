@@ -177,7 +177,11 @@ class SingBoxTunnel(
             onLog("sing-box service started")
         } catch (error: Throwable) {
             if (commandServer === server) commandServer = null
+            // CloseService serializes with libbox startup and waits for an in-flight
+            // openTun callback before the original Android descriptor is released.
             runCatching { server.closeService() }
+            releaseTunDescriptor()
+            releaseDefaultInterfaceListener()
             runCatching { server.close() }
             throw error
         }
@@ -191,16 +195,29 @@ class SingBoxTunnel(
     fun reconnect() {
         check(!closed.get()) { "sing-box tunnel is closed" }
         val server = checkNotNull(commandServer) { "sing-box command server is not running" }
+        // The core owns a dup() of the previous TUN fd. Release only the Android
+        // adapter's original descriptor before StartOrReloadService tears down the
+        // old instance and asks openTun() to establish its replacement.
+        releaseTunDescriptor()
         serviceStopped = false
-        server.startOrReloadService(
-            config,
-            OverrideOptions().apply {
-                autoRedirect = false
-                includePackage = StringArray(emptyList())
-                excludePackage = StringArray(emptyList())
-            },
-        )
-        check(!serviceStopped) { "sing-box stopped while reconnecting" }
+        try {
+            server.startOrReloadService(
+                config,
+                OverrideOptions().apply {
+                    autoRedirect = false
+                    includePackage = StringArray(emptyList())
+                    excludePackage = StringArray(emptyList())
+                },
+            )
+            check(!serviceStopped) { "sing-box stopped while reconnecting" }
+        } catch (error: Throwable) {
+            // A failed reload may already have created a replacement TUN before
+            // startup failed. Stop the managed service before releasing that fd.
+            runCatching { server.closeService() }
+            releaseTunDescriptor()
+            releaseDefaultInterfaceListener()
+            throw error
+        }
     }
 
     private fun openTun(options: TunOptions): Int {
@@ -280,18 +297,27 @@ class SingBoxTunnel(
     @Synchronized
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        runCatching { tunDescriptor?.close() }
+        val server = commandServer
+        commandServer = null
+        // CloseService waits for an in-flight start/openTun callback to finish.
+        // Only then is it safe to close the adapter's original TUN descriptor.
+        if (server != null) runCatching { server.closeService() }
+        releaseTunDescriptor()
+        releaseDefaultInterfaceListener()
+        if (server != null) runCatching { server.close() }
+    }
+
+    private fun releaseTunDescriptor() {
+        val descriptor = tunDescriptor
         tunDescriptor = null
+        runCatching { descriptor?.close() }
+    }
+
+    private fun releaseDefaultInterfaceListener() {
         val listener = synchronized(interfaceListenerLock) {
             defaultInterfaceListener.also { defaultInterfaceListener = null }
         }
         runCatching { listener?.close() }
-        val server = commandServer
-        commandServer = null
-        if (server != null) {
-            runCatching { server.closeService() }
-            runCatching { server.close() }
-        }
     }
 
     // ConnectivityManager.allNetworks is deprecated on newer Android releases,
