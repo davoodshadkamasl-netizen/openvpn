@@ -425,3 +425,27 @@ A static review found that the reflection adapters used while constructing Andro
 For route-prefix data, a zero prefix or an empty list can materially change routing behavior. The adapter now fails explicitly when a required getter is missing, a required iterator is null or malformed, an iterator returns null before exhaustion, or a required string/integer has the wrong type. It no longer fabricates empty strings or numeric zero values for these failures.
 
 This is a defensive source correction only. No compile, unit-test, APK assembly, device install, or traffic test has been run against this commit. The latest locally verified APK remains tied to `bab5238a3066df1f47fa79d2c85cf7c70e646ef0`, not this newer source.
+
+
+
+## Android TUN adapter fail-closed follow-up (2026-12-19)
+
+Source commits:
+- `d4dad208f008370281a1442636c319dea4b2d103`
+- `e836570e19cc351cfc26605b4a3384f09ba17318`
+
+A review of the exact `libbox:1.14.10` pin and the Android TUN adapter found three cases where a local platform failure could be converted into a plausible but incomplete network state:
+
+1. `VpnService.Builder.addDisallowedApplication()` failures were caught and ignored. That could leave an application inside the VPN even though libbox explicitly requested its exclusion. The exception now aborts TUN establishment instead of silently weakening the package policy.
+2. `NetworkInterface.getNetworkInterfaces()` failures were converted into an empty interface list. The adapter now propagates enumeration failure. It also no longer fabricates a down interface, zero MTU, or no-multicast flag when the corresponding Java interface query throws.
+3. The collection adapters previously removed null elements from Iterable/Array values. They now reject null entries with the property name and index, matching the fail-closed behavior already used for reflected iterators.
+
+The pinned upstream `v1.14.10` source contract confirms:
+- `TunOptions.GetDNSMode()` returns `*StringBox`.
+- `TunOptions.GetDNSServerAddress()` returns `StringIterator` plus an error.
+- `RoutePrefix.Address()` returns a string and `RoutePrefix.Prefix()` returns `int32`.
+- `RoutePrefixIterator` exposes `HasNext()` and `Next()`.
+
+The generated Java bridge from the exact AAR has not yet been independently decompiled; Go source signatures do not by themselves prove every gomobile-generated Java method name or nullability annotation. The AAR release is pinned as `1.14.10`, SHA-256 `31151e3600f6a5844d50cde7b8e5c0b45a45aa0cb4592532898f23f76b0b2326`.
+
+**Verification boundary:** these are source-level corrections only. No local compile, unit-test run, APK assembly, device install, or traffic test has been performed against these commits. The last owner-confirmed successful local build remains commit `bab5238a3066df1f47fa79d2c85cf7c70e646ef0`. No Actions run, merge, root submodule update, or release was performed.
