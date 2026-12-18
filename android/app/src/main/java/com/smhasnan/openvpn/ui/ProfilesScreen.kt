@@ -187,7 +187,7 @@ fun ProfilesScreen(
                     EmptyState(
                         icon = { ProfileAvatar(emoji = "🛡️", size = 52.dp) },
                         title = "No profiles yet",
-                        message = "Import .ovpn profiles or sing-box JSON configurations. Include external certificate or key files with an .ovpn profile.",
+                        message = "Import .ovpn profiles, sing-box JSON, or text files containing VLESS, VMess, Trojan, or Shadowsocks links. Include external certificate or key files with an .ovpn profile.",
                         actionLabel = if (importing) "Importing…" else "Import profile",
                         onAction = if (importing) null else onImport,
                         iconBackground = false,
