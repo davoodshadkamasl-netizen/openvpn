@@ -66,7 +66,7 @@ class SingBoxTunnel(
                 null
             }
             "getSystemProxyStatus" -> SystemProxyStatus().apply { enabled = false; available = false }
-            "setSystemProxyEnabled", "cancelNotification", "sendNotification" -> null
+            "setSystemProxyEnabled" -> throw UnsupportedOperationException("System proxy control is not available in VANTIS")
             "triggerNativeCrash" -> throw IllegalStateException("Native crash trigger is disabled in VANTIS")
             "writeDebugMessage" -> {
                 onLog(args.getOrNull(0)?.toString().orEmpty())
@@ -133,11 +133,11 @@ class SingBoxTunnel(
                     )
                 }
             }
-            "lookupUser", "openShellSession", "readSystemSSHHostKey",
-            "lookupSFTPServer", "createBridge", "createAutoRedirect" ->
+            "lookupUser", "openShellSession", "checkPlatformShell", "readSystemSSHHostKey",
+            "lookupSFTPServer", "createBridge", "startNeighborMonitor", "closeNeighborMonitor",
+            "sendNotification", "cancelNotification" ->
                 throw UnsupportedOperationException("This optional sing-box platform feature is not available in VANTIS")
-            "startNeighborMonitor", "closeNeighborMonitor", "registerMyInterface",
-            "clearDNSCache", "sendNotification", "cancelNotification" -> null
+            "registerMyInterface", "clearDNSCache" -> null
             else -> defaultValue(method.returnType)
         }
     }
