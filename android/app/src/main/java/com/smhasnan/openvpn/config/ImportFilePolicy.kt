@@ -15,6 +15,9 @@ object ImportFilePolicy {
     fun isProxyLinkFile(name: String): Boolean =
         listOf(".txt", ".uri", ".subscription").any { name.endsWith(it, ignoreCase = true) }
 
+    /** Any non-native document can be inspected as a proxy-link text candidate. */
+    fun isProxyLinkCandidate(name: String): Boolean = !isProfileFile(name)
+
     fun isSingBoxJson(name: String): Boolean = name.endsWith(".json", ignoreCase = true)
 
     fun safeCompanionName(raw: String): String? {
