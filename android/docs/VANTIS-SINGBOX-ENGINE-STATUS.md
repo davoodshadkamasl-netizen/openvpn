@@ -525,3 +525,16 @@ The interface-list enumeration's handling of transient null `LinkProperties` / `
 ### Verification boundary
 
 This lifecycle correction is a source change only. It has not yet been compiled or tested locally. The last owner-confirmed successful build is commit `d85dc2eb580e2c99675dbef0ac41de988e69a1a9`; it does not include this correction. No Actions build, APK build, device install, merge, root submodule update, or release was performed.
+
+
+## Owner local verification: commit a66ec0a (2026-12-19)
+
+The project owner fetched `origin/fix/vantis-libbox-listener-api`, detached the Android repository at `a66ec0a11b488e0b6edfb2983b21d627d35e8906`, and ran from the Android project directory:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug
+```
+
+Observed result: `BUILD SUCCESSFUL in 17s`; 49 actionable tasks, 12 executed and 37 up-to-date. The owner confirmed `git -C .. rev-parse HEAD` equals the commit above and `git -C .. status --short` produced no output. The generated debug APK SHA-256 is `D837F96812FDA5C2D745437A396F47E8E5B664DEC9EDC7E4305D9112240D05BA`.
+
+This verifies Kotlin compilation, successful completion of the configured debug unit-test task, and debug APK assembly for commit `a66ec0a`, including the sing-box TUN descriptor lifecycle correction. It does not establish runtime VPN behavior, DNS privacy, split-tunnel correctness on-device, or protocol interoperability. No device install, traffic test, Actions build, merge, root submodule update, or release was performed.
