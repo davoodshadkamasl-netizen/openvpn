@@ -98,7 +98,7 @@ class SingBoxTunnel(
                     if (current?.value === listener) {
                         null
                     } else {
-                        defaultInterfaceListener = listener?.let(::InterfaceListenerLease)
+                        defaultInterfaceListener = listener?.let { value -> InterfaceListenerLease(value) { closeInterfaceListener(it) } }
                         current
                     }
                 }
@@ -437,6 +437,7 @@ class SingBoxTunnel(
 
     private class InterfaceListenerLease(
         val value: Any,
+        private val closeValue: (Any) -> Unit,
     ) {
         private var active = 1
 
@@ -454,7 +455,7 @@ class SingBoxTunnel(
                 val shouldClose = synchronized(this) {
                     --active == 0
                 }
-                if (shouldClose) closeInterfaceListener(value)
+                if (shouldClose) closeValue(value)
             }
         }
 
@@ -464,7 +465,7 @@ class SingBoxTunnel(
                 isClosed = true
                 --active == 0
             }
-            if (shouldClose) closeInterfaceListener(value)
+            if (shouldClose) closeValue(value)
         }
     }
 
