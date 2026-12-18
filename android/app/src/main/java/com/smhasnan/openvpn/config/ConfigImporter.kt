@@ -66,12 +66,23 @@ class ConfigImporter(
         return try {
             val mainFile = File(
                 tempDir,
-                if (ImportFilePolicy.isSingBoxJson(document.name)) "config.json" else "profile.ovpn",
+                when {
+                    ImportFilePolicy.isSingBoxJson(document.name) -> "config.json"
+                    ImportFilePolicy.isProxyLinkFile(document.name) -> "proxy-links.txt"
+                    else -> "profile.ovpn"
+                },
             )
             copyBounded(document.uri, mainFile)
 
-            if (ImportFilePolicy.isSingBoxJson(document.name)) {
-                val config = mainFile.readText(Charsets.UTF_8)
+            if (ImportFilePolicy.isSingBoxJson(document.name) || ImportFilePolicy.isProxyLinkFile(document.name)) {
+                val source = mainFile.readText(Charsets.UTF_8)
+                val config = if (ImportFilePolicy.isSingBoxJson(document.name)) source else {
+                    val entries = SingBoxUriParser.parseSubscription(source)
+                    require(entries.size == 1) {
+                        "This file contains ${entries.size} proxy links. Multi-profile subscription import is not yet enabled; select a file with one link per profile."
+                    }
+                    entries.single().config
+                }
                 val parsed = SingBoxConfigValidator.validate(config)
                 // Validate against the exact bundled sing-box engine, not only
                 // the importer's structural checks. This does not start a tunnel.
