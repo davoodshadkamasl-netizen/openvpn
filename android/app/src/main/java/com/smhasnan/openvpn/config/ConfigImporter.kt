@@ -51,7 +51,7 @@ class ConfigImporter(
             return@withContext listOf(
                 ImportOutcome.Failure(
                     documents.firstOrNull()?.name ?: "Selection",
-                    "No supported profile was selected. Choose .ovpn, sing-box .json, or a text file containing one proxy URI.",
+                    "No supported profile was selected. Choose .ovpn, sing-box .json, or a text file containing proxy URIs.",
                 ),
             )
         }
@@ -77,11 +77,7 @@ class ConfigImporter(
         return try {
             val mainFile = File(
                 tempDir,
-                when {
-                    ImportFilePolicy.isSingBoxJson(document.name) -> "config.json"
-                    ImportFilePolicy.isProxyLinkFile(document.name) -> "proxy-links.txt"
-                    else -> "profile.ovpn"
-                },
+                if (ImportFilePolicy.isSingBoxJson(document.name)) "config.json" else "profile.ovpn",
             )
             copyBounded(document.uri, mainFile)
 
