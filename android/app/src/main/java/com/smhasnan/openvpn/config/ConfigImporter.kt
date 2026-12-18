@@ -42,23 +42,24 @@ class ConfigImporter(
             PickedDocument(uri, name)
         }
         val nativeProfiles = documents.filter { ImportFilePolicy.isProfileFile(it.name) }
-        // A selected text companion remains a companion whenever an .ovpn or JSON
-        // profile is present in the same picker operation.
-        val profiles = nativeProfiles.ifEmpty {
-            documents.filter { ImportFilePolicy.isProxyLinkFile(it.name) }
-        }
+        // Preserve companion-file handling when an OpenVPN or sing-box JSON
+        // profile is selected. When no native profile is present, treat every
+        // selected document as a proxy-link text candidate regardless of its
+        // extension. Providers frequently give share-link files nonstandard
+        // names/extensions; the parser, not the filename, decides validity.
+        val profiles = nativeProfiles.ifEmpty { documents }
         if (profiles.isEmpty()) {
             return@withContext listOf(
                 ImportOutcome.Failure(
-                    documents.firstOrNull()?.name ?: "Selection",
-                    "No supported profile was selected. Choose .ovpn, sing-box .json, or a text file containing proxy URIs.",
+                    "Selection",
+                    "Select an .ovpn/.json profile or a text file containing supported proxy links.",
                 ),
             )
         }
 
         val companionDocuments = documents.filterNot { profiles.contains(it) }
         profiles.flatMap { document ->
-            if (ImportFilePolicy.isProxyLinkFile(document.name)) {
+            if (!ImportFilePolicy.isProfileFile(document.name)) {
                 importProxyDocument(document)
             } else {
                 listOf(importOne(document, companionDocuments))
