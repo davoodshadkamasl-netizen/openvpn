@@ -53,7 +53,8 @@ class SingBoxTunnel(
 
     private val closed = AtomicBoolean(false)
     @Volatile private var serviceStopped = false
-    @Volatile private var defaultInterfaceListener: InterfaceUpdateListenerRef? = null
+    private val interfaceListenerLock = Any()
+    @Volatile private var defaultInterfaceListener: InterfaceListenerLease? = null
     private val handler = proxy(CommandServerHandler::class.java) { method, args ->
         when (method.name) {
             "serviceStop" -> {
@@ -92,13 +93,19 @@ class SingBoxTunnel(
             "tailscaleHostname" -> "${Build.MANUFACTURER} ${Build.MODEL}"
             "getInterfaces" -> getInterfaces()
             "startDefaultInterfaceMonitor" -> {
-                defaultInterfaceListener = args.firstOrNull() as? InterfaceUpdateListenerRef
+                val listener = args.firstOrNull() as? InterfaceUpdateListenerRef
+                val replacement = listener?.let(::InterfaceListenerLease)
+                val previous = synchronized(interfaceListenerLock) {
+                    defaultInterfaceListener.also { defaultInterfaceListener = replacement }
+                }
+                runCatching { previous?.close() }
                 updateDefaultInterface()
                 null
             }
             "closeDefaultInterfaceMonitor" -> {
-                val previous = defaultInterfaceListener
-                defaultInterfaceListener = null
+                val previous = synchronized(interfaceListenerLock) {
+                    defaultInterfaceListener.also { defaultInterfaceListener = null }
+                }
                 runCatching { previous?.close() }
                 null
             }
@@ -264,8 +271,9 @@ class SingBoxTunnel(
         if (!closed.compareAndSet(false, true)) return
         runCatching { tunDescriptor?.close() }
         tunDescriptor = null
-        val listener = defaultInterfaceListener
-        defaultInterfaceListener = null
+        val listener = synchronized(interfaceListenerLock) {
+            defaultInterfaceListener.also { defaultInterfaceListener = null }
+        }
         runCatching { listener?.close() }
         val server = commandServer
         commandServer = null
@@ -334,7 +342,7 @@ class SingBoxTunnel(
     }
 
     private fun updateDefaultInterface() {
-        val listener = defaultInterfaceListener ?: return
+        val listener = synchronized(interfaceListenerLock) { defaultInterfaceListener } ?: return
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = connectivity.activeNetwork
         val name = network?.let { connectivity.getLinkProperties(it)?.interfaceName }.orEmpty()
@@ -342,7 +350,7 @@ class SingBoxTunnel(
             JavaNetworkInterface.getByName(name)?.index ?: -1
         }.getOrDefault(-1)
         runCatching {
-            listener.updateDefaultInterface(name, index, false, false)
+            listener.use { it.updateDefaultInterface(name, index, false, false) }
         }.onFailure {
             onLog("Could not update sing-box default network interface")
         }
@@ -402,6 +410,39 @@ class SingBoxTunnel(
             }
         }
         return type.cast(instance)
+    }
+
+    private class InterfaceListenerLease(
+        val value: InterfaceUpdateListenerRef,
+    ) {
+        private var active = 1
+
+        @Volatile
+        private var isClosed = false
+
+        fun <T> use(block: (InterfaceUpdateListenerRef) -> T): T? {
+            synchronized(this) {
+                if (isClosed) return null
+                active++
+            }
+            return try {
+                block(value)
+            } finally {
+                val shouldClose = synchronized(this) {
+                    --active == 0
+                }
+                if (shouldClose) value.close()
+            }
+        }
+
+        fun close() {
+            val shouldClose = synchronized(this) {
+                if (isClosed) return
+                isClosed = true
+                --active == 0
+            }
+            if (shouldClose) value.close()
+        }
     }
 
     private fun defaultValue(type: Class<*>): Any? = when (type) {
