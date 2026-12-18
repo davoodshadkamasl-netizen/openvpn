@@ -824,17 +824,15 @@ class MyVpnService : VpnService() {
     }
 
     private fun onSingBoxServiceStopped() {
-        // Claim shutdown under the same lock used when publishing CONNECTED.
-        // This makes the stop callback and the startup success transition ordered.
-        val shouldHandle = synchronized(sessionLock) {
-            !destroyed && finishing.compareAndSet(false, true)
+        // Claim shutdown and detach the active session atomically. If the startup
+        // failure path clears singBoxSession before the coroutine runs, cleanup
+        // must still report the unexpected stop and stop the foreground service.
+        val active = synchronized(sessionLock) {
+            if (destroyed || !finishing.compareAndSet(false, true)) return
+            singBoxSession.also { singBoxSession = null }
         }
-        if (!shouldHandle) return
         serviceScope.launch {
-            val active = synchronized(sessionLock) {
-                singBoxSession.also { singBoxSession = null }
-            } ?: return@launch
-            runCatching { active.close() }
+            runCatching { active?.close() }
             clearDesiredConnection()
             VpnController.error("sing-box stopped the VPN service unexpectedly. Traffic is no longer protected.")
             updateNotification()
