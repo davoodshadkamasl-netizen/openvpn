@@ -3,15 +3,22 @@ package com.smhasnan.openvpn.nativevpn
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.IpPrefix
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.util.Log
+import android.system.OsConstants
 import com.smhasnan.openvpn.MainActivity
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.DNSModeDisabled
+import io.nekohasekai.libbox.InterfaceTypeCellular
+import io.nekohasekai.libbox.InterfaceTypeEthernet
+import io.nekohasekai.libbox.InterfaceTypeOther
+import io.nekohasekai.libbox.InterfaceTypeWIFI
+import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.SystemProxyStatus
@@ -21,7 +28,9 @@ import io.nekohasekai.libbox.newCommandServer
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
+import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.NetworkInterface as JavaNetworkInterface
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -45,6 +54,7 @@ class SingBoxTunnel(
     private var tunDescriptor: ParcelFileDescriptor? = null
 
     private val closed = AtomicBoolean(false)
+    @Volatile private var defaultInterfaceListener: Any? = null
     private val handler = proxy(CommandServerHandler::class.java) { method, args ->
         when (method.name) {
             "serviceStop" -> {
@@ -77,12 +87,22 @@ class SingBoxTunnel(
             "usePlatformShell", "usePlatformBridge", "usePlatformAutoRedirect" -> false
             "readWIFIState" -> WIFIState("", "")
             "tailscaleHostname" -> "${Build.MANUFACTURER} ${Build.MODEL}"
-            "getInterfaces" -> emptyList<Any>()
+            "getInterfaces" -> getInterfaces()
+            "startDefaultInterfaceMonitor" -> {
+                defaultInterfaceListener = args.firstOrNull()
+                updateDefaultInterface()
+                null
+            }
+            "closeDefaultInterfaceMonitor" -> {
+                val previous = defaultInterfaceListener
+                defaultInterfaceListener = null
+                runCatching { previous?.javaClass?.methods?.firstOrNull { it.name == "close" && it.parameterCount == 0 }?.invoke(previous) }
+                null
+            }
             "localDNSTransport" -> null
             "findConnectionOwner", "lookupUser", "openShellSession", "readSystemSSHHostKey",
             "lookupSFTPServer", "createBridge", "createAutoRedirect" ->
                 throw UnsupportedOperationException("This optional sing-box platform feature is not available in VANTIS")
-            "startDefaultInterfaceMonitor", "closeDefaultInterfaceMonitor",
             "startNeighborMonitor", "closeNeighborMonitor", "registerMyInterface",
             "clearDNSCache", "sendNotification", "cancelNotification" -> null
             else -> defaultValue(method.returnType)
@@ -105,6 +125,10 @@ class SingBoxTunnel(
             runCatching { server.goClose() }
             throw error
         }
+    }
+
+    fun onNetworkChanged() {
+        updateDefaultInterface()
     }
 
     @Synchronized
@@ -182,6 +206,81 @@ class SingBoxTunnel(
         if (server != null) {
             runCatching { server.closeService() }
             runCatching { server.goClose() }
+        }
+    }
+
+    private fun getInterfaces(): List<LibboxNetworkInterface> {
+        val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val javaInterfaces = runCatching { JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+        return connectivity.allNetworks.mapNotNull { network ->
+            val properties = connectivity.getLinkProperties(network) ?: return@mapNotNull null
+            val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+            val name = properties.interfaceName ?: return@mapNotNull null
+            val networkInterface = javaInterfaces.firstOrNull { it.name == name } ?: return@mapNotNull null
+            val type = when {
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
+                else -> InterfaceTypeOther
+            }
+            var flags = 0
+            if (runCatching { networkInterface.isUp }.getOrDefault(false)) {
+                flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+            }
+            if (networkInterface.isLoopback) flags = flags or OsConstants.IFF_LOOPBACK
+            if (networkInterface.isPointToPoint) flags = flags or OsConstants.IFF_POINTOPOINT
+            if (runCatching { networkInterface.supportsMulticast() }.getOrDefault(false)) {
+                flags = flags or OsConstants.IFF_MULTICAST
+            }
+            val addresses = networkInterface.interfaceAddresses.mapNotNull { item ->
+                val address = item.address ?: return@mapNotNull null
+                val host = if (address is Inet6Address) {
+                    Inet6Address.getByAddress(address.address).hostAddress
+                } else {
+                    address.hostAddress
+                }
+                "$host/${item.networkPrefixLength}"
+            }
+            val gateways = properties.routes
+                .filter { it.destination.prefixLength == 0 }
+                .mapNotNull { it.gateway }
+                .filterNot { it.isAnyLocalAddress }
+                .mapNotNull { it.hostAddress }
+            val domains = properties.domains
+                ?.split(Regex("""[,\\s]+"""))
+                ?.filter(String::isNotBlank)
+                .orEmpty()
+            LibboxNetworkInterface(
+                index = networkInterface.index,
+                mtu = runCatching { networkInterface.mtu }.getOrDefault(0),
+                name = name,
+                addresses = addresses,
+                flags = flags,
+                type = type,
+                dnsServer = properties.dnsServers.mapNotNull { it.hostAddress },
+                dnsSearchDomain = domains,
+                gateway = gateways,
+                metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+            )
+        }
+    }
+
+    private fun updateDefaultInterface() {
+        val listener = defaultInterfaceListener ?: return
+        val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivity.activeNetwork
+        val name = network?.let { connectivity.getLinkProperties(it)?.interfaceName }.orEmpty()
+        val index = if (name.isBlank()) -1 else runCatching {
+            JavaNetworkInterface.getByName(name)?.index ?: -1
+        }.getOrDefault(-1)
+        runCatching {
+            val method = listener.javaClass.methods.firstOrNull {
+                it.name == "updateDefaultInterface" && it.parameterCount == 4
+            } ?: return
+            method.invoke(listener, name, index, false, false)
+        }.onFailure {
+            onLog("Could not update sing-box default network interface")
         }
     }
 
