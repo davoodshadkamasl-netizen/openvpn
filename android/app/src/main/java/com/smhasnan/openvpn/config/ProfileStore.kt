@@ -21,7 +21,7 @@ class ProfileStore(
 ) {
     private companion object {
         const val EXTENSION = ".profile"
-        const val FORMAT_VERSION = 1
+        const val FORMAT_VERSION = 2
     }
 
     fun loadAll(): ProfileLoadResult {
@@ -86,6 +86,7 @@ class ProfileStore(
             .put("createdAt", summary.createdAt)
             .put("updatedAt", summary.updatedAt)
             .put("contentHash", summary.contentHash ?: JSONObject.NULL)
+            .put("engine", summary.engine.name)
             .put("config", profile.config)
             .put("metadata", encodeMetadata(summary.metadata))
     }
@@ -93,7 +94,7 @@ class ProfileStore(
     private fun decode(json: String): StoredProfile {
         val root = JSONObject(json)
         val version = root.optInt("version", 0)
-        require(version == FORMAT_VERSION) { "Unsupported profile version" }
+        require(version in 1..FORMAT_VERSION) { "Unsupported profile version" }
         val id = root.getString("id")
         require(id.isNotBlank()) { "Missing profile id" }
         val summary = ProfileSummary(
@@ -101,6 +102,9 @@ class ProfileStore(
             name = root.getString("name"),
             emoji = EmojiCatalog.normalized(root.optString("emoji")),
             metadata = decodeMetadata(root.optJSONObject("metadata")),
+            engine = runCatching {
+                ProfileEngine.valueOf(root.optString("engine", ProfileEngine.OPENVPN.name))
+            }.getOrDefault(ProfileEngine.OPENVPN),
             createdAt = root.optLong("createdAt"),
             updatedAt = root.optLong("updatedAt"),
             contentHash = root.optString("contentHash").takeIf { it.isNotBlank() && it != "null" },
