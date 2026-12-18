@@ -5,17 +5,16 @@ import androidx.compose.ui.graphics.Color
 // ---------------------------------------------------------------------------
 // Brand and hero palette
 //
-// "Playful garden": a vivid spring-green hero with a fresh mint accent, warm
-// amber and coral support tones. The hero owns the attention; everything else
-// stays calm and neutral.
+// VANTIS visual reference: deep navy surfaces, restrained electric-blue accents,
+// and green reserved for a confirmed active connection.
 // ---------------------------------------------------------------------------
 
-val HeroTop = Color(0xFF0D4034)
-val HeroBottom = Color(0xFF12996B)
-val HeroAccent = Color(0xFF9BF0C7)
+val HeroTop = Color(0xFF071333)
+val HeroBottom = Color(0xFF102D70)
+val HeroAccent = Color(0xFF19B8FF)
 val HeroText = Color(0xFFF4FFF8)
-val HeroMuted = Color(0xFFBCE3CF)
-val HeroLine = Color(0xFF2E6B55)
+val HeroMuted = Color(0xFFB8C9F2)
+val HeroLine = Color(0xFF294A91)
 val HeroDanger = Color(0xFFFF9F8A)
 
 // ---------------------------------------------------------------------------
@@ -36,17 +35,17 @@ val EmeraldInk = Color(0xFF06402F)
 // Dark neutrals
 // ---------------------------------------------------------------------------
 
-val Night = Color(0xFF071410)
-val NightSurface = Color(0xFF0D1B16)
-val NightRaised = Color(0xFF122119)
-val NightHigh = Color(0xFF192B24)
-val NightLine = Color(0xFF24382E)
+val Night = Color(0xFF050B22)
+val NightSurface = Color(0xFF0A1430)
+val NightRaised = Color(0xFF101E43)
+val NightHigh = Color(0xFF172956)
+val NightLine = Color(0xFF263B72)
 val Mist = Color(0xFFEAF7F0)
-val MistMuted = Color(0xFF9FBBAE)
-val Mint = Color(0xFF7CF0BF)
-val MintInk = Color(0xFF03291C)
-val MintContainer = Color(0xFF10513C)
-val MintOnContainer = Color(0xFFDDFBEC)
+val MistMuted = Color(0xFFADBEDE)
+val Mint = Color(0xFF55C7FF)
+val MintInk = Color(0xFF03152E)
+val MintContainer = Color(0xFF173A78)
+val MintOnContainer = Color(0xFFE0F2FF)
 
 // ---------------------------------------------------------------------------
 // Status colors (kept stable; used by badges, log rows and banners)
