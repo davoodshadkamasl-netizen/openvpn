@@ -238,3 +238,6 @@ A deeper comparison with the exact pinned upstream `experimental/libbox/iterator
 - `next() = values[index++]`
 
 This corrects the adapter to match the pinned iterator semantics throughout consumption, not only before the first element is read.
+
+
+The same iterator comparison also confirmed that upstream `Next()` returns the type's zero value when exhausted. Source commit `503a77baa9a0f20c1cbfc3016865d0afea3d1339` makes VANTIS's `StringArray.next()` return an empty string after exhaustion instead of throwing an index exception.
