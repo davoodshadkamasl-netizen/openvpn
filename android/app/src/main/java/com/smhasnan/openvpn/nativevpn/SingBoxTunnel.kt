@@ -13,11 +13,7 @@ import android.system.OsConstants
 import com.smhasnan.openvpn.MainActivity
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
-import io.nekohasekai.libbox.DNSModeDisabled
-import io.nekohasekai.libbox.InterfaceTypeCellular
-import io.nekohasekai.libbox.InterfaceTypeEthernet
-import io.nekohasekai.libbox.InterfaceTypeOther
-import io.nekohasekai.libbox.InterfaceTypeWIFI
+import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.StringIterator
@@ -66,7 +62,7 @@ class SingBoxTunnel(
                 reconnect()
                 null
             }
-            "getSystemProxyStatus" -> SystemProxyStatus(false, false)
+            "getSystemProxyStatus" -> SystemProxyStatus().apply { enabled = false; available = false }
             "setSystemProxyEnabled", "cancelNotification", "sendNotification" -> null
             "triggerNativeCrash" -> throw IllegalStateException("Native crash trigger is disabled in VANTIS")
             "writeDebugMessage" -> {
@@ -122,7 +118,14 @@ class SingBoxTunnel(
         try {
             server.start()
             serviceStopped = false
-            server.startOrReloadService(config, OverrideOptions(false, emptyList(), emptyList()))
+            server.startOrReloadService(
+                config,
+                OverrideOptions().apply {
+                    autoRedirect = false
+                    includePackage = StringArray(emptyList<String>().iterator())
+                    excludePackage = StringArray(emptyList<String>().iterator())
+                },
+            )
             check(!serviceStopped) { "sing-box stopped while the service was starting" }
             commandServer = server
             onLog("sing-box service started")
@@ -180,7 +183,7 @@ class SingBoxTunnel(
         if (autoRoute) {
             val dnsModeBox = invokeGetter(options, "dnsMode")
             val dnsMode = dnsModeBox?.let { invokeGetter(it, "value")?.toString() ?: it.toString() }
-            if (dnsMode != DNSModeDisabled.toString()) {
+            if (dnsMode != Libbox.DNSModeDisabled.toString()) {
                 for (dns in readList(options, "dnsServerAddress")) {
                     val value = dns.toString()
                     if (value.isNotBlank()) builder.addDnsServer(value)
@@ -240,10 +243,10 @@ class SingBoxTunnel(
             val name = properties.interfaceName ?: return@mapNotNull null
             val networkInterface = javaInterfaces.firstOrNull { it.name == name } ?: return@mapNotNull null
             val type = when {
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
-                else -> InterfaceTypeOther
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
+                else -> Libbox.InterfaceTypeOther
             }
             var flags = 0
             if (runCatching { networkInterface.isUp }.getOrDefault(false)) {
