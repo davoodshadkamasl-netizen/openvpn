@@ -34,6 +34,31 @@ class ProfileStoreTest {
     }
 
     @Test
+    fun legacyVersionOneProfilesLoadAsOpenVpn() {
+        val directory = temporaryFolder.newFolder("profiles-v1")
+        val store = ProfileStore(directory, secretBox)
+        val legacy = """{"version":1,"id":"legacy","name":"Legacy","emoji":"🛡️","createdAt":1,"updatedAt":2,"config":"client.ovpn-content","metadata":{}}"""
+        directory.resolve("legacy.profile").writeBytes(secretBox.encrypt(legacy.toByteArray(Charsets.UTF_8)))
+
+        val loaded = store.load("legacy")
+
+        assertNotNull(loaded)
+        assertEquals(ProfileEngine.OPENVPN, loaded!!.summary.engine)
+    }
+
+    @Test
+    fun singBoxEngineSurvivesEncryptedProfileRoundTrip() {
+        val store = ProfileStore(temporaryFolder.newFolder("profiles-sing-box"), secretBox)
+        val profile = sampleProfile("sing-box", "Sing-box").copy(
+            summary = sampleProfile("sing-box", "Sing-box").summary.copy(engine = ProfileEngine.SING_BOX),
+        )
+
+        store.save(profile)
+
+        assertEquals(ProfileEngine.SING_BOX, store.load("sing-box")?.summary?.engine)
+    }
+
+    @Test
     fun corruptBlobIsReportedWithoutDroppingOtherProfiles() {
         val directory = temporaryFolder.newFolder("profiles-corrupt")
         val store = ProfileStore(directory, secretBox)
