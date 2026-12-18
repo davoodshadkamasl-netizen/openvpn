@@ -371,3 +371,17 @@ The latest source branch now includes:
 - `f8007c9a0c05e882cd57eb3fac2b0f4cbf710d43`: atomic detach and guaranteed terminal cleanup for an unexpected libbox stop.
 
 The previously verified APK hash belongs to `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`. It does **not** identify the newer source. Re-run local compile, unit tests, and APK assembly on the current branch head before installing a new build.
+
+
+## Follow-up fail-closed handling for unknown libbox callbacks (2026-12-19)
+
+Source commit: `788872d14a4e69325b3dc0bb3971b6ea28bda034`
+
+The dynamic proxies for `CommandServerHandler`, `PlatformInterface`, and `NetworkInterfaceIterator` previously returned Java primitive defaults or null for any callback name not explicitly handled. That could silently make an unexpected API callback look like a successful no-op.
+
+Correction:
+- Unknown callback names now throw `UnsupportedOperationException` with the interface and method name.
+- Removed the generic default-value helper.
+- Explicitly supported callbacks and intentionally unsupported optional platform operations retain their existing behavior.
+
+This is fail-closed compatibility behavior. It makes an unexpected binding/API change visible instead of silently fabricating a default result. It is source-level only and requires a local compile and runtime callback exercise.
