@@ -50,11 +50,8 @@ import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Owns the Android TUN interface and the native OpenVPN Core session.
- *
- * The service never marks the connection as CONNECTED itself: state comes from
- * OpenVPN Core callbacks. TUN/Wi-Fi/mobile transitions are applied to
- * VpnService's underlying network; OpenVPN Core performs transport reconnects.
+ * Owns the single Android VpnService and routes profiles to their selected engine.
+ * OpenVPN state is callback-driven; sing-box is managed through Libbox CommandServer.
  */
 class MyVpnService : VpnService() {
     companion object {
