@@ -34,24 +34,29 @@ class ConfigImporter(
     suspend fun import(uris: List<Uri>): List<ImportOutcome> = withContext(Dispatchers.IO) {
         if (uris.isEmpty()) {
             return@withContext listOf(
-                ImportOutcome.Failure("Selection", "Select at least one .ovpn profile."),
+                ImportOutcome.Failure("Selection", "Select at least one supported profile or proxy-link file."),
             )
         }
         val documents = uris.mapNotNull { uri ->
             val name = displayName(uri) ?: uri.lastPathSegment ?: "profile.ovpn"
             PickedDocument(uri, name)
         }
-        val profiles = documents.filter { ImportFilePolicy.isProfileFile(it.name) }
+        val nativeProfiles = documents.filter { ImportFilePolicy.isProfileFile(it.name) }
+        // A selected text companion remains a companion whenever an .ovpn or JSON
+        // profile is present in the same picker operation.
+        val profiles = nativeProfiles.ifEmpty {
+            documents.filter { ImportFilePolicy.isProxyLinkFile(it.name) }
+        }
         if (profiles.isEmpty()) {
             return@withContext listOf(
                 ImportOutcome.Failure(
                     documents.firstOrNull()?.name ?: "Selection",
-                    "No .ovpn file was selected. Pick a profile ending in .ovpn.",
+                    "No supported profile was selected. Choose .ovpn, sing-box .json, or a text file containing one proxy URI.",
                 ),
             )
         }
 
-        val companionDocuments = documents.filterNot { ImportFilePolicy.isProfileFile(it.name) }
+        val companionDocuments = documents.filterNot { profiles.contains(it) }
         profiles.map { document -> importOne(document, companionDocuments) }
     }
 
