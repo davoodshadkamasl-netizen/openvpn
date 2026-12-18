@@ -236,10 +236,8 @@ class MyVpnService : VpnService() {
                 return START_NOT_STICKY
             }
             ACTION_STOP -> {
-                // ACTION_STOP ends the persistent connect intent; the service
-                // must not restore a session after it.
-                clearDesiredConnection()
-                stopSelfSafely()
+                // ACTION_STOP ends the persistent connect intent and closes either engine.
+                requestDisconnect(revoked = false)
                 return START_NOT_STICKY
             }
             ACTION_PAUSE_FOR_PORTAL -> {
