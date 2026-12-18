@@ -67,7 +67,7 @@ Configuration cache entry stored.
 On 2026-12-19, a source audit found that the Kotlin `StringArray` adapter returned `0` from `len()` for every collection while still exposing elements through `hasNext()/next()`. The libbox `StringIterator` contract includes a length method; reporting zero for non-empty lists violates that contract and can cause consumers to treat package, address, DNS, or gateway collections as empty.
 
 Fixed in commit `79b7700dcf55abb8774bda137477125efa4ef599`:
-- The adapter now receives a materialized `List<String>`, records its actual size, and returns that size from `len()`.
+- The adapter now receives a materialized `List<String>` and reports the number of elements remaining from `len()`.
 - All VANTIS call sites now pass lists rather than iterators, including package names, TUN addresses, DNS servers, gateways, and empty include/exclude package lists.
 - The previous hard-coded zero length and iterator-only constructor are removed.
 
@@ -226,3 +226,15 @@ This follows the ownership pattern in the SagerNet Android reference `DefaultNet
 
 
 A follow-up edge case was corrected in source commit `922ef1d6107808f7622f5c4bfb548579e871558c`: if libbox registers the exact same `InterfaceUpdateListenerRef` instance again, VANTIS now retains the existing lease instead of closing the object and wrapping the already-closed reference in a new lease.
+
+
+## StringIterator remaining-length semantics correction (2026-12-19)
+
+Source commit: `4eb4eb57377cd1fb41c8ea2aa641761dab8570bc`
+
+A deeper comparison with the exact pinned upstream `experimental/libbox/iterator.go` showed that `Len()` returns the **remaining** number of elements, not the original collection size: the upstream iterator removes each element as `Next()` consumes it. VANTIS's prior sized adapter returned a constant initial size. It now tracks an index and implements:
+- `len() = values.size - index`
+- `hasNext() = index < values.size`
+- `next() = values[index++]`
+
+This corrects the adapter to match the pinned iterator semantics throughout consumption, not only before the first element is read.
