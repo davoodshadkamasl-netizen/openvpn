@@ -385,24 +385,30 @@ class SingBoxTunnel(
     }
 
     private fun readList(target: Any, property: String): List<Any> {
-        val value = invokeGetter(target, property) ?: return emptyList()
+        val value = checkNotNull(invokeGetter(target, property)) {
+            "libbox returned null for required iterator '$property'"
+        }
         when (value) {
             is Iterable<*> -> return value.filterNotNull()
             is Array<*> -> return value.filterNotNull()
         }
         val hasNext = value.javaClass.methods.firstOrNull { it.name == "hasNext" && it.parameterCount == 0 }
-            ?: return emptyList()
+            ?: error("libbox iterator '$property' has no hasNext() method")
         val next = value.javaClass.methods.firstOrNull { it.name == "next" && it.parameterCount == 0 }
-            ?: return emptyList()
+            ?: error("libbox iterator '$property' has no next() method")
         val result = mutableListOf<Any>()
-        while (hasNext.invoke(value) as? Boolean == true) {
-            next.invoke(value)?.let(result::add)
+        while (hasNext.invoke(value) as? Boolean
+                ?: error("libbox iterator '$property'.hasNext() did not return Boolean")) {
+            result += checkNotNull(next.invoke(value)) {
+                "libbox iterator '$property' returned null before exhaustion"
+            }
         }
         return result
     }
 
     private fun readString(target: Any, property: String): String =
-        invokeGetter(target, property)?.toString().orEmpty()
+        invokeGetter(target, property) as? String
+            ?: error("libbox property '$property' was null or was not a String")
 
     private class StringArray(private val values: List<String>) : StringIterator {
         private var index = 0
@@ -412,17 +418,21 @@ class SingBoxTunnel(
         override fun next(): String = if (index < values.size) values[index++] else ""
     }
 
-    private fun readInt(target: Any, property: String): Int =
-        (invokeGetter(target, property) as? Number)?.toInt() ?: 0
-
-    private fun readBoolean(target: Any, property: String): Boolean =
-        invokeGetter(target, property) as? Boolean ?: false
+    private fun readInt(target: Any, property: String): Int {
+        val value = invokeGetter(target, property) as? Number
+            ?: error("libbox property '$property' was null or was not numeric")
+        val longValue = value.toLong()
+        check(longValue in Int.MIN_VALUE..Int.MAX_VALUE) {
+            "libbox property '$property' is outside the Android integer range"
+        }
+        return longValue.toInt()
+    }
 
     private fun invokeGetter(target: Any, property: String): Any? {
         val suffix = property.replaceFirstChar { it.uppercase() }
         val method = target.javaClass.methods.firstOrNull {
             it.parameterCount == 0 && (it.name == "get$suffix" || it.name == "is$suffix" || it.name == property)
-        } ?: return null
+        } ?: error("libbox type ${target.javaClass.name} has no getter for '$property'")
         return method.invoke(target)
     }
 
