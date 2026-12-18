@@ -10,7 +10,10 @@ object ImportFilePolicy {
     const val MAX_NAME_LENGTH = 128
 
     fun isProfileFile(name: String): Boolean =
-        name.endsWith(".ovpn", ignoreCase = true) || name.endsWith(".json", ignoreCase = true)
+        name.endsWith(".ovpn", ignoreCase = true) || name.endsWith(".json", ignoreCase = true) || isProxyLinkFile(name)
+
+    fun isProxyLinkFile(name: String): Boolean =
+        listOf(".txt", ".conf", ".uri", ".subscription").any { name.endsWith(it, ignoreCase = true) }
 
     fun isSingBoxJson(name: String): Boolean = name.endsWith(".json", ignoreCase = true)
 
