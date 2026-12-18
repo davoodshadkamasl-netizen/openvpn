@@ -9,10 +9,12 @@ import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.system.OsConstants
 import com.smhasnan.openvpn.MainActivity
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
+import io.nekohasekai.libbox.ConnectionOwner
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
@@ -25,6 +27,7 @@ import io.nekohasekai.libbox.WIFIState
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface as JavaNetworkInterface
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -99,7 +102,37 @@ class SingBoxTunnel(
                 null
             }
             "localDNSTransport" -> null
-            "findConnectionOwner", "lookupUser", "openShellSession", "readSystemSSHHostKey",
+            "findConnectionOwner" -> {
+                val ipProtocol = args[0] as Int
+                val sourceAddress = args[1] as String
+                val sourcePort = args[2] as Int
+                val destinationAddress = args[3] as String
+                val destinationPort = args[4] as Int
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    val uid = connectivity.getConnectionOwnerUid(
+                        ipProtocol,
+                        InetSocketAddress(sourceAddress, sourcePort),
+                        InetSocketAddress(destinationAddress, destinationPort),
+                    )
+                    check(uid != Process.INVALID_UID) { "Android could not identify the connection owner" }
+                    val packages = service.packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+                    ConnectionOwner().apply {
+                        userId = uid
+                        userName = packages.firstOrNull().orEmpty()
+                        setAndroidPackageNames(StringArray(packages.iterator()))
+                    }
+                } else {
+                    Libbox.findConnectionOwner(
+                        ipProtocol,
+                        sourceAddress,
+                        sourcePort,
+                        destinationAddress,
+                        destinationPort,
+                    )
+                }
+            }
+            "lookupUser", "openShellSession", "readSystemSSHHostKey",
             "lookupSFTPServer", "createBridge", "createAutoRedirect" ->
                 throw UnsupportedOperationException("This optional sing-box platform feature is not available in VANTIS")
             "startNeighborMonitor", "closeNeighborMonitor", "registerMyInterface",
