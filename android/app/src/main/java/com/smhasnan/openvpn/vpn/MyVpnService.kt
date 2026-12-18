@@ -152,6 +152,7 @@ class MyVpnService : VpnService() {
                         "Network changed: ${change.label}",
                     )
                     applyUnderlyingNetwork()
+                    singBoxSession?.onNetworkChanged()
                     refreshConnectionDetails()
                     updateNotification()
                 }
