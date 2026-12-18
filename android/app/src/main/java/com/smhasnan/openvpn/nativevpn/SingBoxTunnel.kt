@@ -234,7 +234,7 @@ class SingBoxTunnel(
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val javaInterfaces = runCatching { JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
             .getOrDefault(emptyList())
-        return connectivity.allNetworks.mapNotNull { network ->
+        val result = connectivity.allNetworks.mapNotNull { network ->
             val properties = connectivity.getLinkProperties(network) ?: return@mapNotNull null
             val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
             val name = properties.interfaceName ?: return@mapNotNull null
@@ -268,10 +268,6 @@ class SingBoxTunnel(
                 .mapNotNull { it.gateway }
                 .filterNot { it.isAnyLocalAddress }
                 .mapNotNull { it.hostAddress }
-            val domains = properties.domains
-                ?.split(Regex("""[,\s]+"""))
-                ?.filter(String::isNotBlank)
-                .orEmpty()
             LibboxNetworkInterface().apply {
                 index = networkInterface.index
                 mtu = runCatching { networkInterface.mtu }.getOrDefault(0)
