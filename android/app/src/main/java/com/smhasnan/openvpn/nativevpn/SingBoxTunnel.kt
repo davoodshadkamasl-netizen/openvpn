@@ -19,12 +19,13 @@ import io.nekohasekai.libbox.InterfaceTypeEthernet
 import io.nekohasekai.libbox.InterfaceTypeOther
 import io.nekohasekai.libbox.InterfaceTypeWIFI
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
+import io.nekohasekai.libbox.NetworkInterfaceIterator
+import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.SystemProxyStatus
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
-import io.nekohasekai.libbox.newCommandServer
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.net.Inet6Address
@@ -117,7 +118,7 @@ class SingBoxTunnel(
         check(!closed.get()) { "sing-box tunnel is already closed" }
         check(commandServer == null) { "sing-box command server is already running" }
         LibboxRuntime.initialize(service)
-        val server = newCommandServer(handler, platform)
+        val server = CommandServer(handler, platform)
         try {
             server.start()
             serviceStopped = false
@@ -127,7 +128,7 @@ class SingBoxTunnel(
             onLog("sing-box service started")
         } catch (error: Throwable) {
             runCatching { server.closeService() }
-            runCatching { server.goClose() }
+            runCatching { server.close() }
             throw error
         }
     }
@@ -177,8 +178,9 @@ class SingBoxTunnel(
 
         val autoRoute = readBoolean(options, "autoRoute")
         if (autoRoute) {
-            val dnsMode = readInt(options, "dnsMode")
-            if (dnsMode != DNSModeDisabled) {
+            val dnsModeBox = invokeGetter(options, "dnsMode")
+            val dnsMode = dnsModeBox?.let { invokeGetter(it, "value")?.toString() ?: it.toString() }
+            if (dnsMode != DNSModeDisabled.toString()) {
                 for (dns in readList(options, "dnsServerAddress")) {
                     val value = dns.toString()
                     if (value.isNotBlank()) builder.addDnsServer(value)
@@ -224,11 +226,11 @@ class SingBoxTunnel(
         commandServer = null
         if (server != null) {
             runCatching { server.closeService() }
-            runCatching { server.goClose() }
+            runCatching { server.close() }
         }
     }
 
-    private fun getInterfaces(): List<LibboxNetworkInterface> {
+    private fun getInterfaces(): NetworkInterfaceIterator {
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val javaInterfaces = runCatching { JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
             .getOrDefault(emptyList())
@@ -270,18 +272,25 @@ class SingBoxTunnel(
                 ?.split(Regex("""[,\s]+"""))
                 ?.filter(String::isNotBlank)
                 .orEmpty()
-            LibboxNetworkInterface(
-                index = networkInterface.index,
-                mtu = runCatching { networkInterface.mtu }.getOrDefault(0),
-                name = name,
-                addresses = addresses,
-                flags = flags,
-                type = type,
-                dnsServer = properties.dnsServers.mapNotNull { it.hostAddress },
-                dnsSearchDomain = domains,
-                gateway = gateways,
-                metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
-            )
+            LibboxNetworkInterface().apply {
+                index = networkInterface.index
+                mtu = runCatching { networkInterface.mtu }.getOrDefault(0)
+                this.name = name
+                this.addresses = StringArray(addresses.iterator())
+                this.flags = flags
+                this.type = type
+                this.dnsServer = StringArray(properties.dnsServers.mapNotNull { it.hostAddress }.iterator())
+                this.gateway = StringArray(gateways.iterator())
+                this.metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            }
+        }.toList()
+        val iterator = result.iterator()
+        return proxy(NetworkInterfaceIterator::class.java) { method, _ ->
+            when (method.name) {
+                "hasNext" -> iterator.hasNext()
+                "next" -> iterator.next()
+                else -> defaultValue(method.returnType)
+            }
         }
     }
 
@@ -305,15 +314,29 @@ class SingBoxTunnel(
 
     private fun readList(target: Any, property: String): List<Any> {
         val value = invokeGetter(target, property) ?: return emptyList()
-        return when (value) {
-            is Iterable<*> -> value.filterNotNull()
-            is Array<*> -> value.filterNotNull()
-            else -> emptyList()
+        when (value) {
+            is Iterable<*> -> return value.filterNotNull()
+            is Array<*> -> return value.filterNotNull()
         }
+        val hasNext = value.javaClass.methods.firstOrNull { it.name == "hasNext" && it.parameterCount == 0 }
+            ?: return emptyList()
+        val next = value.javaClass.methods.firstOrNull { it.name == "next" && it.parameterCount == 0 }
+            ?: return emptyList()
+        val result = mutableListOf<Any>()
+        while (hasNext.invoke(value) as? Boolean == true) {
+            next.invoke(value)?.let(result::add)
+        }
+        return result
     }
 
     private fun readString(target: Any, property: String): String =
         invokeGetter(target, property)?.toString().orEmpty()
+
+    private class StringArray(private val values: Iterator<String>) : StringIterator {
+        override fun len(): Int = 0
+        override fun hasNext(): Boolean = values.hasNext()
+        override fun next(): String = values.next()
+    }
 
     private fun readInt(target: Any, property: String): Int =
         (invokeGetter(target, property) as? Number)?.toInt() ?: 0
