@@ -587,3 +587,14 @@ The owner subsequently supplied:
 - Debug APK SHA-256: `01BE8F0CBB1408986B6F135A223F6C33C0B2DDE11A3ABC33970F68ACE8499701`
 
 Together with the successful Gradle result above, this identifies the locally assembled debug APK with the exact source commit. It does not establish installation or runtime protocol connectivity.
+
+
+## Owner device installation feedback and UI gap (2026-12-19)
+
+The owner installed the locally available debug APK using ADB; the device returned `Success`. The owner removed it and reported that the installed app appeared to be the oldest version and did not show the expected new VANTIS capabilities. No runtime import, VPN connection, or traffic test was completed. Treat the install as a failed product handoff, not as device validation.
+
+Inspection of the active branch head `8ee3c2576ef4d11fde6da0536fd74fa31bdeb58d` confirms that `android/app/src/main/java/com/smhasnan/openvpn/ui/HomeScreen.kt` still presents `OpenVPN Client` / `Home`; the recent share-link work adds explanatory copy but does not deliver the expected VANTIS redesign. The parser/importer implementation is present in source, but the UI and device runtime acceptance gates remain open.
+
+The active branch's `android/app/build.gradle.kts` still defaults to app version name `1.0.0` and version code `1` (debug suffix/package suffix applied). This must be corrected before the next APK handoff with a unique monotonic version/build identity and a visible in-app build-details/About surface. The next candidate must be assembled locally by the owner, then identified by exact source commit and independently reproduced APK SHA-256 where the binary is accessible.
+
+**Next engineering gate:** deliver a material VANTIS-branded UI milestone and explicit build identity; verify compilation, unit tests, and APK assembly on the owner's local Android Studio; then device-test import and connection separately. Do not ask the owner to install the current APK again. Do not claim any proxy protocol operational until its real device connection and traffic are verified.
