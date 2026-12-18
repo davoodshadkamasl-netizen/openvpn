@@ -1,7 +1,6 @@
 package com.smhasnan.openvpn.config
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SingBoxConfigValidatorTest {
@@ -40,13 +39,13 @@ class SingBoxConfigValidatorTest {
     }
 
     @Test
-    fun acceptsWireGuardPeerBasedOutbound() {
+    fun acceptsWireGuardEndpointAndExtractsPeerMetadata() {
         val result = SingBoxConfigValidator.validate(
-            """{"outbounds":[{"type":"wireguard","peers":[{"address":"edge.example.net:51820","public_key":"key"}]}]}""",
+            """{"endpoints":[{"type":"wireguard","tag":"wg-ep","private_key":"private","address":["10.0.0.2/32"],"peers":[{"address":"edge.example.net","port":51820,"public_key":"public","allowed_ips":["0.0.0.0/0"]}]}],"route":{"final":"wg-ep"}}""",
         )
 
         assertEquals("WIREGUARD", result.protocol)
-        assertNull(result.serverHost)
-        assertNull(result.serverPort)
+        assertEquals("edge.example.net", result.serverHost)
+        assertEquals("51820", result.serverPort)
     }
 }
