@@ -6,9 +6,8 @@ import org.json.JSONObject
 /**
  * Conservative structural validation for sing-box JSON imports.
  *
- * This does not replace Libbox's runtime parser. A profile is marked SING_BOX
- * only when it has a recognizable sing-box outbound endpoint and required
- * endpoint fields. Full schema validation happens when the engine is started.
+ * This performs fast structural checks for clearer import errors. ConfigImporter
+ * additionally calls Libbox checkConfig() before persisting the profile.
  */
 object SingBoxConfigValidator {
     private val endpointTypes = setOf(
