@@ -47,6 +47,7 @@ object SingBoxUriParser {
         val uuid = decode(uri.rawUserInfo.orEmpty())
         require(uuid.matches(UUID_PATTERN)) { "VLESS link has an invalid UUID." }
         val query = query(uri)
+        require(query["allowInsecure"] !in setOf("1", "true", "yes")) { "VLESS link disables TLS certificate verification. Import was rejected." }
         require(query["encryption"].isNullOrBlank() || query["encryption"] == "none") { "VLESS encryption other than none is not supported." }
         val outbound = baseOutbound("vless", uri).put("uuid", uuid)
         val flow = query["flow"].orEmpty()
@@ -198,7 +199,7 @@ object SingBoxUriParser {
     private fun decodeBase64(value: String): String {
         val normalized = value.replace('-', '+').replace('_', '/')
         val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
-        return try { String(Base64.getMimeDecoder().decode(padded), StandardCharsets.UTF_8).trim() }
+        return try { String(Base64.getDecoder().decode(padded), StandardCharsets.UTF_8).trim() }
         catch (_: Exception) { throw IllegalArgumentException("The encoded proxy link is not valid Base64.") }
     }
 
