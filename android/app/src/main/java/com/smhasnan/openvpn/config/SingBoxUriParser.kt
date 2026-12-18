@@ -132,8 +132,13 @@ object SingBoxUriParser {
             .put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct"))
                 .put(JSONObject().put("type", "block").put("tag", "block")))
             .put("route", JSONObject().put("final", "wg-ep"))
-        return Parsed(config.toString(), "WIREGUARD", firstHost!!, firstPort!!)
+        val protocol = if (isCloudflareWarpEndpoint(firstHost!!)) "WARP" else "WIREGUARD"
+        return Parsed(config.toString(), protocol, firstHost, firstPort!!)
     }
+
+    private fun isCloudflareWarpEndpoint(host: String): Boolean =
+        host.equals("engage.cloudflareclient.com", ignoreCase = true) ||
+            host.endsWith(".engage.cloudflareclient.com", ignoreCase = true)
 
     private fun splitCsv(value: String): List<String> = value.split(',').map(String::trim).filter(String::isNotEmpty)
     private fun isWireGuardKey(value: String): Boolean = runCatching { Base64.getDecoder().decode(value).size == 32 }.getOrDefault(false)
