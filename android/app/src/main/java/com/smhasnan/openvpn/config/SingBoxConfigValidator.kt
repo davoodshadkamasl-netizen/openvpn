@@ -3,66 +3,43 @@ package com.smhasnan.openvpn.config
 import org.json.JSONException
 import org.json.JSONObject
 
-/**
- * Conservative structural validation for sing-box JSON imports.
- *
- * This performs fast structural checks for clearer import errors. ConfigImporter
- * additionally calls Libbox checkConfig() before persisting the profile.
- */
+/** Structural validation; ConfigImporter also invokes the pinned Libbox checkConfig(). */
 object SingBoxConfigValidator {
-    private val endpointTypes = setOf(
-        "shadowsocks", "vmess", "vless", "trojan", "hysteria", "hysteria2",
-        "tuic", "socks", "http", "ssh", "wireguard",
-    )
-
-    data class Result(
-        val protocol: String,
-        val serverHost: String?,
-        val serverPort: String?,
-    )
+    private val supportedOutboundTypes = setOf("shadowsocks", "vmess", "vless", "trojan", "hysteria", "hysteria2", "tuic", "socks", "http", "ssh")
+    data class Result(val protocol: String, val serverHost: String?, val serverPort: String?)
 
     fun validate(source: String): Result {
         require(source.isNotBlank()) { "The JSON configuration is empty." }
-        require(source.toByteArray(Charsets.UTF_8).size <= ImportFilePolicy.MAX_FILE_BYTES) {
-            "The JSON configuration is too large."
-        }
-        val root = try {
-            JSONObject(source)
-        } catch (_: JSONException) {
+        require(source.toByteArray(Charsets.UTF_8).size <= ImportFilePolicy.MAX_FILE_BYTES) { "The JSON configuration is too large." }
+        val root = try { JSONObject(source) } catch (_: JSONException) {
             throw IllegalArgumentException("The selected file is not valid JSON.")
+        }
+        val endpointArray = root.optJSONArray("endpoints")
+        if (endpointArray != null) {
+            val wg = (0 until endpointArray.length()).mapNotNull { endpointArray.optJSONObject(it) }
+                .firstOrNull { it.optString("type").equals("wireguard", true) }
+            if (wg != null) {
+                require(wg.optString("private_key").isNotBlank()) { "The WireGuard endpoint has no private_key." }
+                require(wg.optJSONArray("address")?.length()?.let { it > 0 } == true) { "The WireGuard endpoint has no interface address." }
+                val peers = wg.optJSONArray("peers")
+                require(peers != null && peers.length() > 0) { "The WireGuard endpoint has no peers." }
+                val peer = peers.getJSONObject(0)
+                require(peer.optString("public_key").isNotBlank()) { "The WireGuard peer has no public_key." }
+                require(peer.optJSONArray("allowed_ips")?.length()?.let { it > 0 } == true) { "The WireGuard peer has no allowed_ips." }
+                return Result("WIREGUARD", peer.optString("address").takeIf { it.isNotBlank() },
+                    peer.optInt("port", -1).takeIf { it in 1..65535 }?.toString())
+            }
         }
         val outbounds = root.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("This JSON is not a sing-box configuration: outbounds is missing.")
         require(outbounds.length() > 0) { "The sing-box configuration has no outbounds." }
-
-        val endpoints = mutableListOf<JSONObject>()
-        for (index in 0 until outbounds.length()) {
-            val outbound = outbounds.optJSONObject(index) ?: continue
-            val type = outbound.optString("type").lowercase()
-            if (type in endpointTypes) endpoints += outbound
-        }
-        require(endpoints.isNotEmpty()) {
-            "No supported sing-box outbound was found. Supported types include VLESS, VMess, Trojan, WireGuard and Shadowsocks."
-        }
-
-        val selected = endpoints.first()
+        val selected = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it) }
+            .firstOrNull { it.optString("type").lowercase() in supportedOutboundTypes }
+            ?: throw IllegalArgumentException("No supported sing-box outbound was found.")
         val type = selected.optString("type").lowercase()
-        if (type == "wireguard") {
-            val peers = selected.optJSONArray("peers")
-            require(peers != null && peers.length() > 0) {
-                "The WireGuard outbound has no peers."
-            }
-        } else {
-            require(selected.optString("server").isNotBlank()) {
-                "The $type outbound is missing its server address."
-            }
-            val port = selected.optInt("server_port", -1)
-            require(port in 1..65535) {
-                "The $type outbound has an invalid or missing server_port."
-            }
-        }
-        val host = selected.optString("server").takeIf { it.isNotBlank() }
-        val port = selected.optInt("server_port", -1).takeIf { it in 1..65535 }?.toString()
-        return Result(type.uppercase(), host, port)
+        require(selected.optString("server").isNotBlank()) { "The " + type + " outbound is missing its server address." }
+        val port = selected.optInt("server_port", -1)
+        require(port in 1..65535) { "The " + type + " outbound has an invalid or missing server_port." }
+        return Result(type.uppercase(), selected.getString("server"), port.toString())
     }
 }
