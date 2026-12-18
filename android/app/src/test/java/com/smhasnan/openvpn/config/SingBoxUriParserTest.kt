@@ -41,6 +41,18 @@ class SingBoxUriParserTest {
         assertTrue(transport?.message?.contains("Unsupported transport") == true)
     }
 
+    @Test fun preservesPlusInSip002CredentialsAndRejectsVlessInsecureFlag() {
+        val userInfo = Base64.getEncoder().encodeToString("aes-128-gcm:p+ass".toByteArray())
+        val parsed = SingBoxUriParser.parse("ss://$userInfo@ss.example.com:8388")
+        val outbound = JSONObject(parsed.config).getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("p+ass", outbound.getString("password"))
+
+        val insecure = runCatching {
+            SingBoxUriParser.parse("vless://123e4567-e89b-12d3-a456-426614174000@edge.example.com:443?security=tls&allowInsecure=1")
+        }.exceptionOrNull()
+        assertTrue(insecure?.message?.contains("verification") == true)
+    }
+
     @Test fun parsesSubscriptionEntriesSeparately() {
         val links = "vless://123e4567-e89b-12d3-a456-426614174000@one.example.com:443?security=tls\n# comment\ntrojan://pass@two.example.com:443"
         assertEquals(2, SingBoxUriParser.parseSubscription(links).size)
