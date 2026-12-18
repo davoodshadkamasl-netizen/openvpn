@@ -259,3 +259,18 @@ Correction:
 - Listener update and close operations are invoked through checked method lookup, while preserving the existing lease and deferred-close synchronization.
 
 This removes the unresolved static symbol without silently skipping the listener operations: a missing runtime method fails explicitly. The change is a compile-compatibility correction, not proof that the listener bridge works at runtime. It still requires a fresh local compile and device tests covering listener registration, network changes, replacement, and close races.
+
+
+
+## Follow-up Kotlin nested-class receiver fix (2026-12-19)
+
+Source commit: `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`
+
+The first compile after the listener binding compatibility change exposed two Kotlin errors: the nested `InterfaceListenerLease` class attempted to call private helper functions on its enclosing `SingBoxTunnel` instance, which a non-inner nested class cannot access implicitly.
+
+Correction:
+- Injected the listener-close operation into `InterfaceListenerLease` as a function parameter.
+- The lease now invokes that supplied operation when the final active callback exits or when an idle lease is closed.
+- The outer class supplies the callback, preserving the existing deferred-close behavior without an implicit outer-instance reference.
+
+This is a source-level Kotlin compile correction. It has not yet been locally compiled or runtime-tested.
