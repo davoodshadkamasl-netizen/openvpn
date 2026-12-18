@@ -84,6 +84,32 @@ class SingBoxUriParserTest {
         assertEquals("10.2.0.1", root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).getString("server"))
     }
 
+    @Test fun recognizesCloudflareWarpWireGuardProfile() {
+        val source = """
+            [Interface]
+            PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+            Address = 172.16.0.2/32
+            DNS = 1.1.1.1
+            MTU = 1280
+
+            [Peer]
+            PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+            AllowedIPs = 0.0.0.0/0, ::/0
+            Endpoint = engage.cloudflareclient.com:2408
+            PersistentKeepalive = 25
+        """.trimIndent()
+
+        val parsed = SingBoxUriParser.parseWireGuardConfig(source)
+        val root = JSONObject(parsed.config)
+        val endpoint = root.getJSONArray("endpoints").getJSONObject(0)
+        val peer = endpoint.getJSONArray("peers").getJSONObject(0)
+
+        assertEquals("WARP", parsed.protocol)
+        assertEquals("engage.cloudflareclient.com", peer.getString("address"))
+        assertEquals(2408, peer.getInt("port"))
+        assertEquals("172.16.0.2/32", endpoint.getJSONArray("address").getString(0))
+    }
+
     @Test fun rejectsUnsupportedWireGuardPeerDirective() {
         val source = """
             [Interface]
