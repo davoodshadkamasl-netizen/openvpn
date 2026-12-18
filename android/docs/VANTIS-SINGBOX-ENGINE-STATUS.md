@@ -3,7 +3,7 @@
 **Status date:** 2026-12-19  
 **Repository:** `davoodshadkamasl-netizen/openvpn`  
 **Branch:** `feature/vantis-libbox-bootstrap`  
-**Recorded branch head before this documentation commit:** `2a1081cf21c93f308c7e49355c71d2e5dcb482ca`
+**Initial recorded branch head:** `2a1081cf21c93f308c7e49355c71d2e5dcb482ca`
 
 This document is the durable engineering record for the current VANTIS sing-box integration work. It prevents completed investigations and fixes from being repeated as if they had never happened. It does not claim protocol or device-runtime validation that has not been performed.
 
@@ -28,7 +28,7 @@ The following work is present on this branch:
 - `a344f3f1a4c2b50554735884cf7520b69933f206`: normalize interface IP address strings before passing them to Libbox.
 - `2a1081cf21c93f308c7e49355c71d2e5dcb482ca`: implement Android connection-owner lookup for the platform callback.
 
-The latest source commit before this record was `2a1081cf21c93f308c7e49355c71d2e5dcb482ca`.
+The latest source commit at the time of the initial record was `2a1081cf21c93f308c7e49355c71d2e5dcb482ca`. Later source commits are listed in the follow-up sections below.
 
 ## Dependency provenance record
 
@@ -60,7 +60,7 @@ BUILD SUCCESSFUL in 19s
 Configuration cache entry stored.
 ```
 
-**Recorded result:** Gradle reported `BUILD SUCCESSFUL` for `:app:compileDebugKotlin`, with no Kotlin compilation error in the supplied output. All seven actionable tasks were reported `UP-TO-DATE`; Gradle reused existing task outputs rather than demonstrating a clean, forced recompilation. The exact local checkout commit was not included in the output, so this result is not yet cryptographically tied to branch head `2a1081c...`.
+**Recorded result:** Gradle reported `BUILD SUCCESSFUL` for `:app:compileDebugKotlin`, with no Kotlin compilation error in the supplied output. All seven actionable tasks were reported `UP-TO-DATE`; Gradle reused existing task outputs rather than demonstrating a clean, forced recompilation. The exact local checkout commit was not included in the output, so this result is not cryptographically tied to the branch head at the time of this update.
 
 ## Follow-up source audit: StringIterator length contract
 
@@ -130,4 +130,33 @@ The current source was reviewed together with `SingBoxTunnel.kt`. This is an ini
 - A serialized lifecycle design and targeted fixes for any confirmed races.
 - Local compile after the latest source commits and real-device tunnel/traffic tests.
 
-No code change is claimed by this audit entry. The branch head at the time of this entry is `4292765d46a50ad72e5e5d3df1418a7dcb5ea142`.
+No code change is claimed by this audit entry. **Correction:** the branch-head SHA recorded in the previous version of this section was stale. The verified branch head after that audit was `6cd3c286760b12e96de3554dfed2a0039129ba95`.
+
+
+## Follow-up source fixes: callback publication and typed network listener (2026-12-19)
+
+Source commit: `6dde920273c628c30886b58f2e75838da199e5d5`
+
+The following changes were made in `android/app/src/main/java/com/smhasnan/openvpn/nativevpn/SingBoxTunnel.kt`:
+
+1. **Publish CommandServer before starting the managed service.** `commandServer` is now assigned immediately after `server.start()` and before `server.startOrReloadService(...)`. The previous ordering left the field null throughout the managed-service startup call, even though the `serviceReload` callback delegates to `reconnect()` and requires that field. Failure cleanup clears the field only when it still refers to the same server, then closes the server.
+2. **Replace reflective InterfaceUpdateListenerRef calls with the typed binding.** The listener is now stored as `InterfaceUpdateListenerRef?`; updates call `updateDefaultInterface(name, index, false, false)` directly and teardown calls `close()`. This removes method-name/parameter-count reflection and makes Kotlin compilation validate the callback method signature.
+
+### API/reference evidence and scope
+
+- The SagerNet Android reference implementation exposes the same typed listener and calls `updateDefaultInterface(name, interfaceIndex, false, false)` directly in its `DefaultNetworkMonitor`: https://raw.githubusercontent.com/SagerNet/sing-box-for-android/dev/app/src/main/java/io/nekohasekai/sfa/bg/DefaultNetworkMonitor.kt
+- Its `PlatformInterfaceWrapper` uses the same five-argument `findConnectionOwner` shape and typed `InterfaceUpdateListenerRef`: https://raw.githubusercontent.com/SagerNet/sing-box-for-android/dev/app/src/main/java/io/nekohasekai/sfa/bg/PlatformInterfaceWrapper.kt
+- Its `BoxService.serviceReload()` calls the managed-service reload synchronously, and `serviceReload0()` calls `startOrReloadService` on the existing server: https://raw.githubusercontent.com/SagerNet/sing-box-for-android/dev/app/src/main/java/io/nekohasekai/sfa/bg/BoxService.kt
+- The upstream Android service stores the started `CommandServer` before invoking the managed-service start path. VANTIS now follows that ordering.
+
+These reference files are from the SagerNet Android `dev` branch, not a byte-for-byte source extraction from the pinned 1.14.10 AAR. They are strong implementation references, but they do not prove every callback threading or ownership guarantee of the exact AAR. The typed listener call is now compile-checked only when the project owner next builds this updated source locally.
+
+### Remaining lifecycle audit
+
+- Stop-callback timing relative to the final `startOrReloadService` return and the subsequent UI CONNECTED state still needs race analysis.
+- Teardown ordering for the TUN descriptor, listener, and command server still needs a focused ownership review.
+- The complete generated API surface and callback thread-affinity of the exact pinned AAR have not been independently extracted and audited.
+- No local compile has been run against commit `6dde920273c628c30886b58f2e75838da199e5d5`; the previously supplied compile result predates this patch.
+- No APK build, Actions run, device connection, or protocol traffic test was performed.
+
+**Current verified source head before this documentation update:** `6dde920273c628c30886b58f2e75838da199e5d5`.
