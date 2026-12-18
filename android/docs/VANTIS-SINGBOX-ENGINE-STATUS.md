@@ -564,3 +564,16 @@ Commit `ab6e64424366ecc2f818b8c845de7a82d4f650af` extends the text importer to a
 
 
 Android compatibility note: the generated TUN inbound intentionally does not set `strict_route`. The sing-box Android client feature matrix documents that option as unsupported in the Android VPNService integration. The generated profile keeps `auto_route` and `route.auto_detect_interface` for Android routing and socket protection.
+
+
+## Owner local verification: commit fa7e0e6 (2026-12-19)
+
+The project owner fetched `origin/fix/vantis-libbox-listener-api`, detached the Android repository at `fa7e0e6c250f7828c6e5eb08828abf96992038d7`, and ran from the Android project directory:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug
+```
+
+Observed result supplied by the owner: `BUILD SUCCESSFUL in 14s`; 49 actionable tasks, 6 executed and 43 up-to-date. This confirms Kotlin compilation, successful completion of the configured debug unit-test task, and debug APK assembly for this exact commit. The preceding test compilation failure at `125cdd988c2bac85810debf6d2b1e95b77d283c7` was caused by a duplicate test class declaration; commit `fa7e0e6` renames the newly added test class to avoid that collision.
+
+The owner did not provide the APK SHA-256 or a post-build `git status --short` result in this verification report. Do not infer either value. This build does not establish test coverage, successful installation, sing-box runtime behavior, DNS privacy, or real protocol traffic. Device import and connection tests remain required. No GitHub Actions build, merge, root submodule update, or release was performed.
