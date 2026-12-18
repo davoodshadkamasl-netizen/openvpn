@@ -27,6 +27,8 @@ import com.smhasnan.openvpn.config.StoredProfile
 import com.smhasnan.openvpn.nativevpn.NativeCallbacks
 import com.smhasnan.openvpn.nativevpn.NativeEngine
 import com.smhasnan.openvpn.nativevpn.NativeSession
+import com.smhasnan.openvpn.nativevpn.LibboxRuntime
+import com.smhasnan.openvpn.nativevpn.SingBoxTunnel
 import com.smhasnan.openvpn.settings.CipherPolicy
 import com.smhasnan.openvpn.settings.CompressionPolicy
 import com.smhasnan.openvpn.settings.SplitTunnelMode
@@ -115,6 +117,7 @@ class MyVpnService : VpnService() {
 
     // Read from the stats coroutine and engine callbacks without the session lock.
     @Volatile private var session: NativeSession? = null
+    @Volatile private var singBoxSession: SingBoxTunnel? = null
     @Volatile private var resumeJob: Job? = null
     /** Resume attempts since the session last reached CONNECTED. */
     @Volatile private var resumeAttempts = 0
@@ -175,7 +178,7 @@ class MyVpnService : VpnService() {
                     if (showPreparingForeground("unknown")) failFast("No VPN profile was selected.")
                     return START_NOT_STICKY
                 }
-                if (synchronized(sessionLock) { session != null } || starting.get()) {
+                if (synchronized(sessionLock) { session != null || singBoxSession != null } || starting.get()) {
                     VpnController.appendLog(LogLevel.WARN, "Ignoring duplicate VPN connection request")
                     // An already-active session must survive a process kill, so the
                     // service stays sticky instead of degrading the restart mode.
@@ -205,11 +208,23 @@ class MyVpnService : VpnService() {
             }
             ACTION_RECONNECT -> {
                 val current = session
-                if (current == null) {
+                val singBox = singBoxSession
+                if (current == null && singBox == null) {
                     stopSelf()
                 } else {
                     VpnController.appendLog(LogLevel.INFO, "Manual reconnect requested")
-                    current.reconnect(0)
+                    if (current != null) {
+                        current.reconnect(0)
+                    } else {
+                        serviceScope.launch {
+                            runCatching { singBox?.reconnect() }
+                                .onSuccess {
+                                    VpnController.engineEvent("CONNECTED", "sing-box service reloaded", false, false)
+                                    updateNotification()
+                                }
+                                .onFailure { fail("sing-box reconnect failed: ${it.message ?: it.javaClass.simpleName}") }
+                        }
+                    }
                 }
                 return START_NOT_STICKY
             }
@@ -276,12 +291,16 @@ class MyVpnService : VpnService() {
         resumeJob?.cancel()
         serviceScope.cancel()
         networkMonitor.stop()
-        val current = synchronized(sessionLock) {
-            session.also { session = null }
+        val (current, singBox) = synchronized(sessionLock) {
+            val pair = session to singBoxSession
+            session = null
+            singBoxSession = null
+            pair
         }
         runCatching {
             current?.disconnect()
             current?.close()
+            singBox?.close()
         }
         val state = VpnController.snapshot.value.state
         if (state != VpnState.ERROR && state != VpnState.AUTH_FAILED) {
@@ -415,7 +434,7 @@ class MyVpnService : VpnService() {
         serviceScope.launch {
             try {
                 if (destroyed || finishing.get()) return@launch
-                if (synchronized(sessionLock) { session != null }) {
+                if (synchronized(sessionLock) { session != null || singBoxSession != null }) {
                     VpnController.appendLog(LogLevel.WARN, "A VPN session is already active")
                     return@launch
                 }
@@ -431,12 +450,47 @@ class MyVpnService : VpnService() {
                     fail("The selected profile no longer exists.")
                     return@launch
                 }
-                if (stored.summary.engine != ProfileEngine.OPENVPN) {
-                    fail("This profile uses the sing-box engine, but sing-box tunnel lifecycle is not integrated in this build. It was not passed to OpenVPN.")
-                    return@launch
-                }
                 VpnController.prepare(profileId, stored.summary.name, stored.summary.emoji)
                 updateNotification()
+
+                if (stored.summary.engine == ProfileEngine.SING_BOX) {
+                    LibboxRuntime.initialize(this@MyVpnService)
+                    val tunnel = SingBoxTunnel(
+                        service = this@MyVpnService,
+                        config = stored.config,
+                        onLog = { line -> VpnController.appendLog(LogLevel.INFO, line) },
+                        onStopped = { onSingBoxServiceStopped() },
+                    )
+                    synchronized(sessionLock) {
+                        check(!destroyed && !finishing.get()) { "VPN service is stopping" }
+                        singBoxSession = tunnel
+                    }
+                    try {
+                        tunnel.start()
+                    } catch (error: Throwable) {
+                        synchronized(sessionLock) {
+                            if (singBoxSession === tunnel) singBoxSession = null
+                        }
+                        tunnel.close()
+                        throw error
+                    }
+                    VpnController.updateDetails(
+                        com.smhasnan.openvpn.vpn.ConnectionDetails(
+                            serverHost = stored.summary.metadata.serverHost,
+                            serverPort = stored.summary.metadata.serverPort,
+                            protocol = stored.summary.metadata.protocol,
+                        ),
+                    )
+                    applyUnderlyingNetwork()
+                    VpnController.engineEvent("CONNECTED", "sing-box service started", false, false)
+                    updateNotification()
+                    return@launch
+                }
+
+                if (stored.summary.engine != ProfileEngine.OPENVPN) {
+                    fail("Unsupported VPN engine.")
+                    return@launch
+                }
 
                 val handedOff = CredentialHandoff.take(profileId)
                 val storedCredentials = repository.loadCredentials(profileId) ?: ProfileCredentials()
@@ -686,21 +740,24 @@ class MyVpnService : VpnService() {
             VpnController.disconnecting()
         }
         updateNotification()
-        val current = synchronized(sessionLock) {
-            session.also { session = null }
+        val (current, singBox) = synchronized(sessionLock) {
+            val pair = session to singBoxSession
+            session = null
+            singBoxSession = null
+            pair
         }
-        if (current == null) {
+        if (current == null && singBox == null) {
             if (!revoked) VpnController.disconnected(keepPaused = keepDesired)
             stopSelfSafely()
             return
         }
         serviceScope.launch {
-            // Join the retry job before the native session is destroyed: it may
-            // otherwise be inside a JNI resume call when close() frees the handle.
+            // Join the retry job before native teardown.
             resumeJob?.cancelAndJoin()
             runCatching {
-                current.disconnect()
-                current.close()
+                current?.disconnect()
+                current?.close()
+                singBox?.close()
             }
             if (revoked) {
                 VpnController.error("VPN permission was revoked. The tunnel has been closed.")
@@ -759,6 +816,24 @@ class MyVpnService : VpnService() {
         }
     }
 
+    private fun onSingBoxServiceStopped() {
+        if (destroyed || finishing.get()) return
+        serviceScope.launch {
+            val active = synchronized(sessionLock) {
+                singBoxSession.also { singBoxSession = null }
+            } ?: return@launch
+            runCatching { active.close() }
+            clearDesiredConnection()
+            VpnController.error("sing-box stopped the VPN service unexpectedly. Traffic is no longer protected.")
+            updateNotification()
+            VpnNotification.showError(
+                this@MyVpnService,
+                "sing-box stopped the VPN service unexpectedly.",
+            )
+            stopSelfSafely()
+        }
+    }
+
     private fun onSessionFinished() {
         if (!finishing.compareAndSet(false, true)) return
         resumeJob?.cancel()
@@ -767,12 +842,16 @@ class MyVpnService : VpnService() {
         serviceScope.launch {
             delay(80L)
             resumeJob?.cancelAndJoin()
-            val current = synchronized(sessionLock) {
-                session.also { session = null }
+            val (current, singBox) = synchronized(sessionLock) {
+                val pair = session to singBoxSession
+                session = null
+                singBoxSession = null
+                pair
             }
             runCatching {
                 current?.disconnect()
                 current?.close()
+                singBox?.close()
             }
             val snapshot = VpnController.snapshot.value
             if (snapshot.state == VpnState.CONNECTING || snapshot.state == VpnState.RECONNECTING) {
