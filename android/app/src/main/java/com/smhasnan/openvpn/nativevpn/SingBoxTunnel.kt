@@ -154,7 +154,7 @@ class SingBoxTunnel(
         check(tunDescriptor == null) { "sing-box requested a second TUN before closing the first" }
         if (VpnService.prepare(service) != null) error("Android VPN permission is missing")
 
-        val mtu = readInt(options, "mtu").takeIf { it in 576..9000 } ?: 1500
+        val mtu = options.mtu.takeIf { it in 576..9000 } ?: 1500
         val configureIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
         val configureIntent = PendingIntent.getActivity(
@@ -179,11 +179,9 @@ class SingBoxTunnel(
         }
         check(ipv4.isNotEmpty() || ipv6.isNotEmpty()) { "sing-box did not provide a TUN interface address" }
 
-        val autoRoute = readBoolean(options, "autoRoute")
+        val autoRoute = options.autoRoute
         if (autoRoute) {
-            val dnsModeBox = invokeGetter(options, "dnsMode")
-            val dnsMode = dnsModeBox?.let { invokeGetter(it, "value")?.toString() ?: it.toString() }
-            if (dnsMode != Libbox.DNSModeDisabled.toString()) {
+            if (options.dnsMode.value != Libbox.DNSModeDisabled) {
                 for (dns in readList(options, "dnsServerAddress")) {
                     val value = dns.toString()
                     if (value.isNotBlank()) builder.addDnsServer(value)
