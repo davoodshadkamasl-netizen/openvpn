@@ -577,3 +577,13 @@ The project owner fetched `origin/fix/vantis-libbox-listener-api`, detached the 
 Observed result supplied by the owner: `BUILD SUCCESSFUL in 14s`; 49 actionable tasks, 6 executed and 43 up-to-date. This confirms Kotlin compilation, successful completion of the configured debug unit-test task, and debug APK assembly for this exact commit. The preceding test compilation failure at `125cdd988c2bac85810debf6d2b1e95b77d283c7` was caused by a duplicate test class declaration; commit `fa7e0e6` renames the newly added test class to avoid that collision.
 
 The owner did not provide the APK SHA-256 or a post-build `git status --short` result in this verification report. Do not infer either value. This build does not establish test coverage, successful installation, sing-box runtime behavior, DNS privacy, or real protocol traffic. Device import and connection tests remain required. No GitHub Actions build, merge, root submodule update, or release was performed.
+
+
+### APK identity and clean-checkout confirmation for fa7e0e6
+
+The owner subsequently supplied:
+- `git rev-parse HEAD`: `fa7e0e6c250f7828c6e5eb08828abf96992038d7`
+- `git status --short`: no output (clean working tree).
+- Debug APK SHA-256: `01BE8F0CBB1408986B6F135A223F6C33C0B2DDE11A3ABC33970F68ACE8499701`
+
+Together with the successful Gradle result above, this identifies the locally assembled debug APK with the exact source commit. It does not establish installation or runtime protocol connectivity.
