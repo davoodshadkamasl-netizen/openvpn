@@ -538,3 +538,21 @@ The project owner fetched `origin/fix/vantis-libbox-listener-api`, detached the 
 Observed result: `BUILD SUCCESSFUL in 17s`; 49 actionable tasks, 12 executed and 37 up-to-date. The owner confirmed `git -C .. rev-parse HEAD` equals the commit above and `git -C .. status --short` produced no output. The generated debug APK SHA-256 is `D837F96812FDA5C2D745437A396F47E8E5B664DEC9EDC7E4305D9112240D05BA`.
 
 This verifies Kotlin compilation, successful completion of the configured debug unit-test task, and debug APK assembly for commit `a66ec0a`, including the sing-box TUN descriptor lifecycle correction. It does not establish runtime VPN behavior, DNS privacy, split-tunnel correctness on-device, or protocol interoperability. No device install, traffic test, Actions build, merge, root submodule update, or release was performed.
+
+
+## Proxy share-link parser implementation (2026-12-19)
+
+Source commits on `fix/vantis-libbox-listener-api` after the owner-verified `a66ec0a` build:
+- `ae2887f11cd9db6b4450100085ff28b36334b245`: add a pure Kotlin share-link parser and sing-box 1.14.x TUN config generator.
+- `99494e18e2e96c191dd4b051049492aa8521d6b2`: add parser unit tests.
+- `e6a291bc2aa3c450a5da8be442279115b0cc192d` and `67a61b276d760705719e8b2da86a8debe32f880b`: recognize proxy-link text documents while preserving non-profile companion files when an OpenVPN profile is selected.
+- `c8947d44c6903e826b96e2a2e038d1022bac0455` and `54445399ec009a0e5d8b1e8c46357497ced7d604`: reject insecure VLESS links, use strict Base64 decoding, and preserve literal plus signs in URI credentials.
+- `217a68816a52ca9dc4737e56fe855f0d3301f43d` and `96c548fc7d0b5cfa2b4c814176bfce9d254c0508`: add tests for SIP002 credential decoding and import file classification.
+
+Implemented share-link schemes: VLESS, VMess (Base64 JSON), Trojan and Shadowsocks. Supported transports are TCP, WebSocket and gRPC. TLS and REALITY fields are mapped where present. Explicit insecure-TLS flags and unsupported transports / Shadowsocks plugins are rejected. Text inputs with `.txt`, `.uri` or `.subscription` extensions are accepted when no OpenVPN or sing-box JSON profile is selected alongside them. One URI per selected text file is currently supported; multi-entry subscription files and remote subscription URL fetching are not implemented.
+
+Generated configurations use the sing-box 1.14 TUN inbound schema, a proxy final outbound, and HTTPS DNS sent through the proxy. Resolving a domain-name proxy endpoint uses the Android local/bootstrap resolver before the tunnel is established; this can expose the proxy hostname lookup to the device's configured resolver. No claim of zero DNS leakage is made for that bootstrap step.
+
+### Verification boundary
+
+The parser, importer integration, and tests are committed source changes only. They have **not** yet been compiled, run as unit tests, checked with the exact bundled `Libbox.checkConfig()`, or exercised on a device. The last owner-confirmed build remains `a66ec0a11b488e0b6edfb2983b21d627d35e8906` and does not include these changes. Do not install an APK until the owner builds the new branch tip successfully and the next test milestone is ready. No GitHub Actions build, merge, root submodule update, or release was performed.
