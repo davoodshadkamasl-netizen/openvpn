@@ -2,6 +2,12 @@ package com.smhasnan.openvpn.config
 
 import androidx.compose.runtime.Immutable
 
+/** Engine that owns a saved profile. Never infer this from config text at connect time. */
+enum class ProfileEngine {
+    OPENVPN,
+    SING_BOX,
+}
+
 /** Non-secret metadata obtained by OpenVPN 3 Core's eval_config(). */
 @Immutable
 data class ProfileMetadata(
@@ -42,6 +48,7 @@ data class ProfileSummary(
     val name: String,
     val emoji: String,
     val metadata: ProfileMetadata,
+    val engine: ProfileEngine = ProfileEngine.OPENVPN,
     val createdAt: Long,
     val updatedAt: Long,
     val contentHash: String? = null,
