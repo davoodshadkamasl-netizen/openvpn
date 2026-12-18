@@ -42,6 +42,118 @@ object SingBoxUriParser {
         return Parsed(buildConfig(outbound), outbound.getString("type").uppercase(), outbound.getString("server"), outbound.getInt("server_port"))
     }
 
+
+    /** Convert a standard wg-quick .conf into the sing-box 1.14 WireGuard endpoint format. */
+    fun parseWireGuardConfig(source: String): Parsed {
+        require(source.toByteArray(Charsets.UTF_8).size <= ImportFilePolicy.MAX_FILE_BYTES) {
+            "The WireGuard configuration is too large."
+        }
+        val sections = mutableListOf<Pair<String, MutableMap<String, String>>>()
+        var current: MutableMap<String, String>? = null
+        source.lineSequence().forEachIndexed { index, raw ->
+            val line = raw.substringBefore('#').substringBefore(';').trim()
+            if (line.isEmpty()) return@forEachIndexed
+            if (line.startsWith("[") && line.endsWith("]")) {
+                val name = line.substring(1, line.length - 1).trim()
+                require(name.equals("Interface", true) || name.equals("Peer", true)) {
+                    "Unsupported WireGuard section at line " + (index + 1)
+                }
+                current = linkedMapOf()
+                sections += name to current!!
+            } else {
+                val target = current ?: throw IllegalArgumentException("WireGuard setting appears before [Interface].")
+                val split = line.indexOf('=')
+                require(split > 0) { "Invalid WireGuard setting at line " + (index + 1) }
+                val key = line.substring(0, split).trim().lowercase()
+                val value = line.substring(split + 1).trim()
+                require(value.isNotEmpty()) { "WireGuard setting '" + key + "' is empty." }
+                require(target.put(key, value) == null) { "Duplicate WireGuard setting '" + key + "'." }
+            }
+        }
+        val interfaces = sections.filter { it.first.equals("Interface", true) }
+        val peers = sections.filter { it.first.equals("Peer", true) }
+        require(interfaces.size == 1) { "WireGuard configuration must contain exactly one [Interface] section." }
+        require(peers.isNotEmpty()) { "WireGuard configuration has no [Peer] section." }
+        val iface = interfaces.single().second
+        val interfaceKeys = setOf("privatekey", "address", "dns", "mtu", "listenport", "table")
+        require((iface.keys - interfaceKeys).isEmpty()) { "Unsupported [Interface] setting: " + (iface.keys - interfaceKeys).first() }
+        val privateKey = iface["privatekey"].orEmpty()
+        require(isWireGuardKey(privateKey)) { "WireGuard PrivateKey must be a valid 32-byte Base64 key." }
+        val addresses = splitCsv(iface["address"].orEmpty())
+        require(addresses.isNotEmpty() && addresses.all(::isIpPrefix)) { "WireGuard Address must contain valid IP prefixes." }
+        val mtu = iface["mtu"]?.toIntOrNull() ?: 1408
+        require(mtu in 576..9000) { "WireGuard MTU is invalid." }
+
+        val peerArray = JSONArray()
+        var firstHost: String? = null
+        var firstPort: Int? = null
+        peers.forEachIndexed { index, section ->
+            val peer = section.second
+            val peerKeys = setOf("publickey", "presharedkey", "allowedips", "endpoint", "persistentkeepalive")
+            require((peer.keys - peerKeys).isEmpty()) { "Unsupported [Peer] setting: " + (peer.keys - peerKeys).first() }
+            val publicKey = peer["publickey"].orEmpty()
+            require(isWireGuardKey(publicKey)) { "WireGuard Peer " + (index + 1) + " has an invalid PublicKey." }
+            val endpoint = parseWireGuardEndpoint(peer["endpoint"].orEmpty())
+            val allowed = splitCsv(peer["allowedips"].orEmpty())
+            require(allowed.isNotEmpty() && allowed.all(::isIpPrefix)) { "WireGuard Peer " + (index + 1) + " has invalid AllowedIPs." }
+            val keepalive = peer["persistentkeepalive"]?.toIntOrNull() ?: 0
+            require(keepalive in 0..65535) { "WireGuard PersistentKeepalive is invalid." }
+            val item = JSONObject().put("address", endpoint.first).put("port", endpoint.second)
+                .put("public_key", publicKey).put("allowed_ips", JSONArray(allowed))
+                .put("persistent_keepalive_interval", keepalive)
+            peer["presharedkey"]?.let {
+                require(isWireGuardKey(it)) { "WireGuard Peer " + (index + 1) + " has an invalid PresharedKey." }
+                item.put("pre_shared_key", it)
+            }
+            peerArray.put(item)
+            if (firstHost == null) { firstHost = endpoint.first; firstPort = endpoint.second }
+        }
+        val endpoint = JSONObject().put("type", "wireguard").put("tag", "wg-ep").put("system", false)
+            .put("mtu", mtu).put("address", JSONArray(addresses)).put("private_key", privateKey).put("peers", peerArray)
+        val dnsAddresses = splitCsv(iface["dns"].orEmpty())
+        require(dnsAddresses.all(::isIpAddress)) { "WireGuard DNS must contain IP addresses in this build." }
+        val dnsServers = JSONArray()
+        if (dnsAddresses.isEmpty()) {
+            dnsServers.put(JSONObject().put("type", "https").put("tag", "remote").put("server", "1.1.1.1")
+                .put("server_port", 443).put("path", "/dns-query")
+                .put("tls", JSONObject().put("enabled", true).put("server_name", "cloudflare-dns.com")).put("detour", "wg-ep"))
+        } else {
+            dnsAddresses.forEachIndexed { index, address ->
+                dnsServers.put(JSONObject().put("type", "udp").put("tag", "wg-dns-" + index)
+                    .put("server", address).put("server_port", 53).put("detour", "wg-ep"))
+            }
+        }
+        val config = JSONObject().put("log", JSONObject().put("level", "warn"))
+            .put("dns", JSONObject().put("servers", dnsServers).put("final", dnsServers.getJSONObject(0).getString("tag")))
+            .put("inbounds", JSONArray().put(JSONObject().put("type", "tun").put("tag", "tun-in")
+                .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
+                .put("mtu", 1400).put("auto_route", true).put("stack", "system").put("dns_mode", "hijack")))
+            .put("endpoints", JSONArray().put(endpoint))
+            .put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct"))
+                .put(JSONObject().put("type", "block").put("tag", "block")))
+            .put("route", JSONObject().put("final", "wg-ep"))
+        return Parsed(config.toString(), "WIREGUARD", firstHost!!, firstPort!!)
+    }
+
+    private fun splitCsv(value: String): List<String> = value.split(',').map(String::trim).filter(String::isNotEmpty)
+    private fun isWireGuardKey(value: String): Boolean = runCatching { Base64.getDecoder().decode(value).size == 32 }.getOrDefault(false)
+    private fun isIpAddress(value: String): Boolean = value.matches(Regex("(?i)(?:[0-9]{1,3}\\.){3}[0-9]{1,3}|[0-9a-f:]+"))
+    private fun isIpPrefix(value: String): Boolean {
+        val address = value.substringBefore('/')
+        val prefix = value.substringAfter('/', "").takeIf { it.isNotEmpty() }?.toIntOrNull()
+        if (!isIpAddress(address)) return false
+        return if (address.contains(':')) prefix == null || prefix in 0..128 else prefix == null || prefix in 0..32
+    }
+    private fun parseWireGuardEndpoint(value: String): Pair<String, Int> {
+        val text = value.trim()
+        val match = Regex("^\\[([^]]+)]:(\\d{1,5})$").matchEntire(text)
+            ?: Regex("^([^:\\[\\]]+):(\\d{1,5})$").matchEntire(text)
+            ?: throw IllegalArgumentException("WireGuard Peer Endpoint must be host:port (IPv6 must use brackets).")
+        val port = match.groupValues[2].toInt()
+        require(port in 1..65535) { "WireGuard Peer Endpoint port is invalid." }
+        return match.groupValues[1] to port
+    }
+
     private fun parseVless(text: String): JSONObject {
         val uri = parseUri(text, "vless")
         val uuid = decode(uri.rawUserInfo.orEmpty())
