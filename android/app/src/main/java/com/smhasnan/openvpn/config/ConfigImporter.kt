@@ -59,7 +59,7 @@ class ConfigImporter(
 
         val companionDocuments = documents.filterNot { profiles.contains(it) }
         profiles.flatMap { document ->
-            if (!ImportFilePolicy.isProfileFile(document.name)) {
+            if (ImportFilePolicy.isProxyLinkCandidate(document.name)) {
                 importProxyDocument(document)
             } else {
                 listOf(importOne(document, companionDocuments))
