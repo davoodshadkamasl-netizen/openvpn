@@ -73,7 +73,7 @@ class SingBoxTunnel(
                 null
             }
             "connectSSHAgent" -> -1
-            else -> defaultValue(method.returnType)
+            else -> throw UnsupportedOperationException("Unsupported CommandServerHandler callback: ${method.name}")
         }
     }
 
@@ -149,7 +149,7 @@ class SingBoxTunnel(
             "sendNotification", "cancelNotification" ->
                 throw UnsupportedOperationException("This optional sing-box platform feature is not available in VANTIS")
             "registerMyInterface", "clearDNSCache" -> null
-            else -> defaultValue(method.returnType)
+            else -> throw UnsupportedOperationException("Unsupported PlatformInterface callback: ${method.name}")
         }
     }
 
@@ -344,7 +344,7 @@ class SingBoxTunnel(
             when (method.name) {
                 "hasNext" -> iterator.hasNext()
                 "next" -> if (iterator.hasNext()) iterator.next() else null
-                else -> defaultValue(method.returnType)
+                else -> throw UnsupportedOperationException("Unsupported NetworkInterfaceIterator callback: ${method.name}")
             }
         }
     }
@@ -474,16 +474,4 @@ class SingBoxTunnel(
         }
     }
 
-    private fun defaultValue(type: Class<*>): Any? = when (type) {
-        java.lang.Boolean.TYPE -> false
-        java.lang.Integer.TYPE -> 0
-        java.lang.Long.TYPE -> 0L
-        java.lang.Float.TYPE -> 0f
-        java.lang.Double.TYPE -> 0.0
-        java.lang.Short.TYPE -> 0.toShort()
-        java.lang.Byte.TYPE -> 0.toByte()
-        java.lang.Character.TYPE -> 0.toChar()
-        java.lang.Void.TYPE -> null
-        else -> null
-    }
 }
