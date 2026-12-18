@@ -160,3 +160,35 @@ These reference files are from the SagerNet Android `dev` branch, not a byte-for
 - No APK build, Actions run, device connection, or protocol traffic test was performed.
 
 **Current verified source head before this documentation update:** `6dde920273c628c30886b58f2e75838da199e5d5`.
+
+
+## Pinned 1.14.10 API contract audit (source-level) (2026-12-19)
+
+The exact upstream sing-box source tag `v1.14.10` was inspected, rather than inferring the API from a moving branch:
+
+- `experimental/libbox/platform.go`: https://github.com/SagerNet/sing-box/blob/v1.14.10/experimental/libbox/platform.go
+- `experimental/libbox/command_server.go`: https://github.com/SagerNet/sing-box/blob/v1.14.10/experimental/libbox/command_server.go
+- `experimental/libbox/tun.go`: https://github.com/SagerNet/sing-box/blob/v1.14.10/experimental/libbox/tun.go
+- `experimental/libbox/iterator.go`: https://github.com/SagerNet/sing-box/blob/v1.14.10/experimental/libbox/iterator.go
+- `experimental/libbox/service.go`: https://github.com/SagerNet/sing-box/blob/v1.14.10/experimental/libbox/service.go
+
+### Confirmed interface contracts
+
+1. `CommandServerHandler` in the pinned source declares `ServiceStop() error`, `ServiceReload() error`, `GetSystemProxyStatus() (*SystemProxyStatus, error)`, `SetSystemProxyEnabled(bool) error`, `TriggerNativeCrash() error`, `WriteDebugMessage(string)`, and `ConnectSSHAgent() (int32, error)`. VANTIS's proxy branches cover these callbacks; the two system-proxy status flags are deliberately false.
+2. `PlatformInterface` in the pinned source declares the expected callbacks for TUN creation, socket protection, connection-owner lookup, default-interface monitoring, interface enumeration, Wi-Fi state, DNS cache, notifications, neighbor monitoring, shell, bridge, and Tailscale hostname. The VANTIS proxy handles the core tunnel/network callbacks and rejects unavailable shell/bridge/neighbor operations.
+3. `InterfaceUpdateListener` has both `UpdateDefaultInterface(string, int32, bool, bool)` and `UpdateNetworkPath(string)`. VANTIS only sends the default-interface update; network-path reporting remains unused because power-report integration is disabled.
+4. `TunOptions` exposes route-prefix iterators and DNS/package iterators. `StringIterator` explicitly requires `Len() int32`, `HasNext()`, and `Next()`. This confirms why the earlier zero-length adapter was incorrect and why the sized adapter is required.
+5. The pinned `service.go` obtains the TUN FD from `OpenTun`, queries its interface name, registers that name with the interface monitor and platform interface, duplicates the FD for the core TUN, and retains the original ownership with the platform. VANTIS retains the `ParcelFileDescriptor` and returns its FD, matching the reference Android service ownership pattern.
+6. The pinned `CommandServer.Start()` starts the local gRPC server; `StartOrReloadService` starts/reloads the managed service. The upstream Android service publishes the command server before invoking the managed-service start path. VANTIS now follows that order.
+
+### Additional explicit-failure correction
+
+Source commit: `7e176cb79ec651bc3e9e24eab6d482435acf206e`
+
+The proxy previously returned null for operations whose pinned API reports errors even though VANTIS did not implement them. It now throws `UnsupportedOperationException` for system-proxy control, shell checks/sessions, bridge creation, neighbor-monitor start/close, and platform notification send/cancel. This prevents those unsupported requests from being reported as successful no-ops. `registerMyInterface` and `clearDNSCache` remain no-ops; the official Android reference also leaves `registerMyInterface` empty, and VANTIS does not provide a platform-local DNS cache.
+
+### Audit boundary
+
+This verifies the Go API contract at the exact upstream `v1.14.10` tag and compares VANTIS's callback mapping to the Android binding usage. It does **not** independently extract the generated Java classes from the distributed AAR, establish callback thread affinity for every runtime path, or replace a compile against the updated branch. Runtime lifecycle races and real tunnel traffic remain unverified.
+
+**Source commits in this pass:** `6dde920273c628c30886b58f2e75838da199e5d5`, `7e176cb79ec651bc3e9e24eab6d482435acf206e`.
