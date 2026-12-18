@@ -303,7 +303,12 @@ class ConfigImporter(
         return try {
             val sourceFile = File(tempDir, "proxy-links.txt")
             copyBounded(document.uri, sourceFile)
-            val entries = SingBoxUriParser.parseSubscription(sourceFile.readText(Charsets.UTF_8))
+            val source = sourceFile.readText(Charsets.UTF_8)
+            val entries = if (source.lineSequence().any { it.trim().equals("[Interface]", ignoreCase = true) }) {
+                listOf(SingBoxUriParser.parseWireGuardConfig(source))
+            } else {
+                SingBoxUriParser.parseSubscription(source)
+            }
             val validated = entries.map { entry -> entry to validateSingBoxConfig(entry.config) }
             val baseName = ImportFilePolicy.suggestedDisplayName(document.name)
             validated.mapIndexed { index, (entry, parsed) ->
