@@ -91,3 +91,10 @@ AGPL-3.0. See [`LICENSE`](LICENSE). The Android client embeds OpenVPN 3 Core
 under its upstream license; desktop packages use the system OpenVPN. Desktop
 third-party notices are in
 [`desktop/THIRD_PARTY_NOTICES.md`](desktop/THIRD_PARTY_NOTICES.md).
+
+## VANTIS sing-box engineering record
+
+The VANTIS sing-box integration work, source commit ledger, dependency provenance,
+verification status, and remaining acceptance gates are tracked in
+[`android/docs/VANTIS-SINGBOX-ENGINE-STATUS.md`](android/docs/VANTIS-SINGBOX-ENGINE-STATUS.md).
+Do not infer per-protocol runtime support from configuration parsing alone.
