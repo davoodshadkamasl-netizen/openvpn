@@ -561,3 +561,6 @@ The parser, importer integration, and tests are committed source changes only. T
 ### Subscription import follow-up
 
 Commit `ab6e64424366ecc2f818b8c845de7a82d4f650af` extends the text importer to accept up to 200 links in one local subscription file and save each link as a separate profile. Every entry is parsed and passed through the pinned Libbox `checkConfig` validation before any entry from that file is persisted. A malformed entry rejects the file as a whole. Remote subscription URL fetching remains out of scope for this change.
+
+
+Android compatibility note: the generated TUN inbound intentionally does not set `strict_route`. The sing-box Android client feature matrix documents that option as unsupported in the Android VPNService integration. The generated profile keeps `auto_route` and `route.auto_detect_interface` for Android routing and socket protection.
