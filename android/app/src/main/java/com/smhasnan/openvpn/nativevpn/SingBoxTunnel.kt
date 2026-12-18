@@ -94,9 +94,14 @@ class SingBoxTunnel(
             "getInterfaces" -> getInterfaces()
             "startDefaultInterfaceMonitor" -> {
                 val listener = args.firstOrNull() as? InterfaceUpdateListenerRef
-                val replacement = listener?.let(::InterfaceListenerLease)
                 val previous = synchronized(interfaceListenerLock) {
-                    defaultInterfaceListener.also { defaultInterfaceListener = replacement }
+                    val current = defaultInterfaceListener
+                    if (current?.value === listener) {
+                        null
+                    } else {
+                        defaultInterfaceListener = listener?.let(::InterfaceListenerLease)
+                        current
+                    }
                 }
                 runCatching { previous?.close() }
                 updateDefaultInterface()
