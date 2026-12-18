@@ -410,3 +410,18 @@ The owner confirmed:
 This verifies compilation, completion of the configured unit-test task, and APK assembly for the recorded commit. The Gradle summary does not expose individual test counts or prove coverage of the changed lifecycle and proxy behavior.
 
 Physical-device installation, sing-box startup, tunnel traffic, DNS, reconnect, network handover, and individual protocol operation remain unverified.
+
+
+## Follow-up fail-closed TUN option decoding (2026-12-19)
+
+Source commit: `4c89908efe777132eae7efa088174e6aa2c91d5d`
+
+A static review found that the reflection adapters used while constructing Android's TUN could silently convert API mismatches into plausible but incorrect network settings:
+
+- A missing list getter or missing iterator methods was treated as an empty list.
+- A missing string getter was converted to an empty string.
+- A missing or non-numeric integer getter was converted to zero.
+
+For route-prefix data, a zero prefix or an empty list can materially change routing behavior. The adapter now fails explicitly when a required getter is missing, a required iterator is null or malformed, an iterator returns null before exhaustion, or a required string/integer has the wrong type. It no longer fabricates empty strings or numeric zero values for these failures.
+
+This is a defensive source correction only. No compile, unit-test, APK assembly, device install, or traffic test has been run against this commit. The latest locally verified APK remains tied to `bab5238a3066df1f47fa79d2c85cf7c70e646ef0`, not this newer source.
