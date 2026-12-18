@@ -184,7 +184,7 @@ above.
 ## Limits
 
 - Maximum 4 MiB per selected file.
-- `.ovpn` extension required.
+- OpenVPN input requires the `.ovpn` extension; sing-box JSON uses `.json`; proxy-link subscriptions use `.txt`, `.uri` or `.subscription`.
 - Full external reference resolution only when the referenced files are among
   the selected documents.
 - Android Storage Access Framework provider quirks are handled with user-facing
@@ -197,4 +197,4 @@ Plain-text files with `.txt`, `.uri` or `.subscription` extensions are recognize
 
 Supported schemes: `vless://`, `vmess://`, `trojan://` and `ss://`. VLESS TCP, WebSocket and gRPC transports are mapped; TLS and REALITY settings are mapped when present. VMess Base64 JSON payloads, Trojan TLS links and legacy/SIP002 Shadowsocks credentials are parsed. Insecure TLS flags, Shadowsocks plugins and unsupported transports are rejected instead of silently ignored.
 
-Generated configurations route traffic through the selected proxy outbound. The DNS resolver uses HTTPS to Cloudflare through the proxy; a local bootstrap resolver is used only to resolve a domain-name proxy endpoint. The TUN inbound uses sing-box 1.14 fields. This is configuration generation, not proof of a successful connection. Each profile still requires Libbox validation and device-level traffic testing. Multi-link subscription files are rejected for now rather than silently selecting one entry.
+Generated configurations route traffic through the selected proxy outbound. The DNS resolver uses HTTPS to Cloudflare through the proxy; a local bootstrap resolver is used only to resolve a domain-name proxy endpoint. The TUN inbound uses sing-box 1.14 fields. This is configuration generation, not proof of a successful connection. Each profile is checked by the bundled Libbox validator, but still requires device-level traffic testing.
