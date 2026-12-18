@@ -76,3 +76,16 @@ This is a historical owner-supplied identity record. It does not mean the assist
 ## Mandatory assistant behavior
 
 At the start of each VANTIS work session, verify the correct repository and branch, consult this policy and the engineering status record, identify the latest known-good baseline, and continue from the current project state. Do not ask the owner to act as the project's technical memory or checksum archive. Report only verified outcomes and concrete blockers.
+
+
+## Owner-reported APK mismatch and installation outcome (2026-12-19)
+
+The owner installed the locally available `app-debug.apk` through ADB; Android returned `Success`. The owner then removed the app and reported that the installed build was the oldest-looking version and did not expose the expected VANTIS feature/UI milestone. The installation was therefore not accepted as a successful product milestone. No runtime protocol test was completed.
+
+The source inspection confirms that `HomeScreen.kt` still labels the header eyebrow `OpenVPN Client` and the screen title `Home`; the visible UI remains the existing client UI with explanatory import text, not the promised redesigned VANTIS experience. The share-link parser/importer is source implementation, not proof that the installed binary contained or exposed working features.
+
+The Android Gradle configuration still defaults to `versionName = 1.0.0` and `versionCode = 1` (debug adds `-debug` and the package suffix `.debug`). This is inadequate for distinguishing successive engineering builds. Before the next APK handoff, introduce a unique, monotonic app version/build identity and a visible About/build-details screen, then tie the APK to the exact source commit and independently verify its SHA-256 when the bytes are available.
+
+**Current device state:** VANTIS has been uninstalled by the owner. USB ADB previously enumerated Samsung device serial `R58N512E58T`; this proves that ADB worked at that moment, not that the assistant has direct PC/device control. Do not claim remote installation. The owner must not be asked to retain or compare technical hashes.
+
+**Handoff gate:** do not ask the owner to install another APK until there is a material visible VANTIS UI milestone, the new version identity is set, the exact source commit is recorded, local build/test/assembly succeeds, and the APK identity is verified. Do not describe parser source as proven protocol support before device import, connection, and traffic tests.
