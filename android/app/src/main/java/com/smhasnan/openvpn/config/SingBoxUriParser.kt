@@ -194,7 +194,7 @@ object SingBoxUriParser {
         return uri.rawQuery.split('&').associate { decode(it.substringBefore('=')) to decode(it.substringAfter('=', "")) }
     }
 
-    private fun decode(value: String): String = URLDecoder.decode(value, StandardCharsets.UTF_8.name())
+    private fun decode(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.name())
 
     private fun decodeBase64(value: String): String {
         val normalized = value.replace('-', '+').replace('_', '/')
