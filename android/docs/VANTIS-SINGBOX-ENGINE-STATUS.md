@@ -385,3 +385,28 @@ Correction:
 - Explicitly supported callbacks and intentionally unsupported optional platform operations retain their existing behavior.
 
 This is fail-closed compatibility behavior. It makes an unexpected binding/API change visible instead of silently fabricating a default result. It is source-level only and requires a local compile and runtime callback exercise.
+
+
+## Local verification of fail-closed callback and lifecycle fixes (2026-12-19)
+
+The project owner supplied a successful local Gradle run on exact commit:
+
+`bab5238a3066df1f47fa79d2c85cf7c70e646ef0`
+
+Command:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug
+```
+
+Result: `BUILD SUCCESSFUL` (18 seconds; 49 actionable tasks, 12 executed and 37 up-to-date).
+
+The owner confirmed:
+- `git rev-parse HEAD` = `bab5238a3066df1f47fa79d2c85cf7c70e646ef0`
+- `git status --short` returned no entries.
+- Debug APK exists at `android/app/build/outputs/apk/debug/app-debug.apk`.
+- APK SHA-256: `DFF32F6B08A4F2C309AD8B23652F4D6C3C10303DB2EF7CA77292BF09D71627BC`.
+
+This verifies compilation, completion of the configured unit-test task, and APK assembly for the recorded commit. The Gradle summary does not expose individual test counts or prove coverage of the changed lifecycle and proxy behavior.
+
+Physical-device installation, sing-box startup, tunnel traffic, DNS, reconnect, network handover, and individual protocol operation remain unverified.
