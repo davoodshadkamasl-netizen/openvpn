@@ -287,6 +287,10 @@ class SingBoxTunnel(
         }
     }
 
+    // ConnectivityManager.allNetworks is deprecated on newer Android releases,
+    // but this synchronous snapshot is required by libbox's getInterfaces callback.
+    // NetworkCallback is asynchronous and cannot provide the complete snapshot here.
+    @Suppress("DEPRECATION")
     private fun getInterfaces(): NetworkInterfaceIterator {
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val javaInterfaces = runCatching { JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
@@ -433,6 +437,7 @@ class SingBoxTunnel(
             }
         }
         return type.cast(instance)
+            ?: error("Could not create ${type.simpleName} platform callback proxy")
     }
 
     private class InterfaceListenerLease(
