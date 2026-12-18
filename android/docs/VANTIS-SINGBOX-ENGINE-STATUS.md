@@ -192,3 +192,21 @@ The proxy previously returned null for operations whose pinned API reports error
 This verifies the Go API contract at the exact upstream `v1.14.10` tag and compares VANTIS's callback mapping to the Android binding usage. It does **not** independently extract the generated Java classes from the distributed AAR, establish callback thread affinity for every runtime path, or replace a compile against the updated branch. Runtime lifecycle races and real tunnel traffic remain unverified.
 
 **Source commits in this pass:** `6dde920273c628c30886b58f2e75838da199e5d5`, `7e176cb79ec651bc3e9e24eab6d482435acf206e`.
+
+
+## Follow-up lifecycle race fix: unexpected stop vs CONNECTED publication (2026-12-19)
+
+Source commit: `1d9c9a957410671abdcd7c14f962fbafae546b1a`
+
+A race was identified in `MyVpnService`:
+
+- `SingBoxTunnel.start()` can return and the service can publish `CONNECTED` while the asynchronous cleanup launched by `serviceStop` is still pending.
+- Previously, `onSingBoxServiceStopped()` checked `finishing` without claiming the shutdown under `sessionLock`. The startup path could therefore publish `CONNECTED` after the stop callback had already begun handling the unexpected stop.
+
+Correction:
+1. The sing-box startup path now publishes connection details and the `CONNECTED` state while holding `sessionLock`, and only if the service is not destroyed/finishing and `singBoxSession` still points to that tunnel.
+2. `onSingBoxServiceStopped()` now claims the shutdown by setting `finishing` under the same `sessionLock` before scheduling asynchronous teardown.
+
+This establishes an ordering between the success-state publication and the unexpected-stop callback. It does not prove every native teardown race is eliminated; concurrent reconnect, network handover, service destruction, and callback completion still require runtime validation.
+
+No local compile or device test has been run against this source commit.
