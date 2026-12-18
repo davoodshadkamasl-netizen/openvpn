@@ -120,7 +120,7 @@ class SingBoxTunnel(
                     ConnectionOwner().apply {
                         userId = uid
                         userName = packages.firstOrNull().orEmpty()
-                        setAndroidPackageNames(StringArray(packages.iterator()))
+                        setAndroidPackageNames(StringArray(packages))
                     }
                 } else {
                     Libbox.findConnectionOwner(
@@ -154,7 +154,7 @@ class SingBoxTunnel(
                 config,
                 OverrideOptions().apply {
                     autoRedirect = false
-                    includePackage = StringArray(emptyList<String>().iterator())
+                    includePackage = StringArray(emptyList())
                     excludePackage = StringArray(emptyList<String>().iterator())
                 },
             )
@@ -311,11 +311,11 @@ class SingBoxTunnel(
                 index = networkInterface.index
                 mtu = runCatching { networkInterface.mtu }.getOrDefault(0)
                 this.name = name
-                this.addresses = StringArray(addresses.iterator())
+                this.addresses = StringArray(addresses)
                 this.flags = flags
                 this.type = type
-                this.dnsServer = StringArray(properties.dnsServers.mapNotNull { it.hostAddress }.iterator())
-                this.gateway = StringArray(gateways.iterator())
+                this.dnsServer = StringArray(properties.dnsServers.mapNotNull { it.hostAddress })
+                this.gateway = StringArray(gateways)
                 this.metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
             }
         }.toList()
@@ -367,10 +367,13 @@ class SingBoxTunnel(
     private fun readString(target: Any, property: String): String =
         invokeGetter(target, property)?.toString().orEmpty()
 
-    private class StringArray(private val values: Iterator<String>) : StringIterator {
-        override fun len(): Int = 0
-        override fun hasNext(): Boolean = values.hasNext()
-        override fun next(): String = values.next()
+    private class StringArray(values: List<String>) : StringIterator {
+        private val size = values.size
+        private val iterator = values.iterator()
+
+        override fun len(): Int = size
+        override fun hasNext(): Boolean = iterator.hasNext()
+        override fun next(): String = iterator.next()
     }
 
     private fun readInt(target: Any, property: String): Int =
