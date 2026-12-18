@@ -25,7 +25,6 @@ import io.nekohasekai.libbox.SystemProxyStatus
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
 import io.nekohasekai.libbox.newCommandServer
-import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.net.Inet6Address
@@ -44,7 +43,6 @@ class SingBoxTunnel(
     private val onStopped: () -> Unit,
 ) : AutoCloseable {
     companion object {
-        private const val TAG = "VANTIS-SingBox"
     }
 
     @Volatile
@@ -144,8 +142,17 @@ class SingBoxTunnel(
         if (VpnService.prepare(service) != null) error("Android VPN permission is missing")
 
         val mtu = readInt(options, "mtu").takeIf { it in 576..9000 } ?: 1500
+        val configureIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val configureIntent = PendingIntent.getActivity(
+            service,
+            43,
+            Intent(service, MainActivity::class.java),
+            configureIntentFlags,
+        )
         val builder = service.Builder()
             .setSession("VANTIS")
+            .setConfigureIntent(configureIntent)
             .setMtu(mtu)
             .setBlocking(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -248,7 +255,7 @@ class SingBoxTunnel(
                 .filterNot { it.isAnyLocalAddress }
                 .mapNotNull { it.hostAddress }
             val domains = properties.domains
-                ?.split(Regex("""[,\\s]+"""))
+                ?.split(Regex("""[,\s]+"""))
                 ?.filter(String::isNotBlank)
                 .orEmpty()
             LibboxNetworkInterface(
