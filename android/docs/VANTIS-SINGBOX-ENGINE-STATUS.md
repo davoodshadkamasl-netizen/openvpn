@@ -62,6 +62,17 @@ Configuration cache entry stored.
 
 **Recorded result:** Gradle reported `BUILD SUCCESSFUL` for `:app:compileDebugKotlin`, with no Kotlin compilation error in the supplied output. All seven actionable tasks were reported `UP-TO-DATE`; Gradle reused existing task outputs rather than demonstrating a clean, forced recompilation. The exact local checkout commit was not included in the output, so this result is not yet cryptographically tied to branch head `2a1081c...`.
 
+## Follow-up source audit: StringIterator length contract
+
+On 2026-12-19, a source audit found that the Kotlin `StringArray` adapter returned `0` from `len()` for every collection while still exposing elements through `hasNext()/next()`. The libbox `StringIterator` contract includes a length method; reporting zero for non-empty lists violates that contract and can cause consumers to treat package, address, DNS, or gateway collections as empty.
+
+Fixed in commit `79b7700dcf55abb8774bda137477125efa4ef599`:
+- The adapter now receives a materialized `List<String>`, records its actual size, and returns that size from `len()`.
+- All VANTIS call sites now pass lists rather than iterators, including package names, TUN addresses, DNS servers, gateways, and empty include/exclude package lists.
+- The previous hard-coded zero length and iterator-only constructor are removed.
+
+This is a source-level correctness fix, not evidence of runtime connection. The exact pinned AAR must still be exercised by the local Android build and device tests.
+
 ## Explicitly not verified
 
 The following must not be represented as completed:
