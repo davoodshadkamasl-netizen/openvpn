@@ -449,3 +449,20 @@ The pinned upstream `v1.14.10` source contract confirms:
 The generated Java bridge from the exact AAR has not yet been independently decompiled; Go source signatures do not by themselves prove every gomobile-generated Java method name or nullability annotation. The AAR release is pinned as `1.14.10`, SHA-256 `31151e3600f6a5844d50cde7b8e5c0b45a45aa0cb4592532898f23f76b0b2326`.
 
 **Verification boundary:** these are source-level corrections only. No local compile, unit-test run, APK assembly, device install, or traffic test has been performed against these commits. The last owner-confirmed successful local build remains commit `bab5238a3066df1f47fa79d2c85cf7c70e646ef0`. No Actions run, merge, root submodule update, or release was performed.
+
+
+## Owner local verification: commit ca624426 (2026-12-19)
+
+The project owner ran the following command successfully from the Android project directory while the checkout was detached at `ca62442640890e3d93803f0f515df242faa2a83f`:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug
+```
+
+Observed result: `BUILD SUCCESSFUL in 20s`; 49 actionable tasks, 12 executed and 37 up-to-date. The produced debug APK is `android/app/build/outputs/apk/debug/app-debug.apk` with SHA-256:
+
+`32F48B3B1EB2384E6CDCFFE61409DE87EC263B3A2222F4B13886C04B82327035`
+
+The owner also ran `git -C .. status --short` and reported no output, indicating no reported working-tree changes in the Android repository.
+
+This verifies Kotlin compilation, the configured debug unit-test task, and debug APK assembly for this exact source commit. It does not establish test coverage, successful installation, VPN runtime behavior, DNS privacy, protocol interoperability, or real traffic routing. No device test has yet been reported.
