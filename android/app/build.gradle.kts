@@ -38,8 +38,6 @@ android {
 
         buildConfigField("String", "OPENVPN_CORE_REVISION", "\"10c6a56cb17fd015a2d24953c3c42145bbcdea58\"")
         buildConfigField("String", "OPENVPN_CORE_VERSION", "\"3.9\"")
-        // Public privacy policy (Settings -> About -> Privacy policy). Keep in
-        // sync with docs/legal/README.md and the Play Console entry.
         buildConfigField(
             "String",
             "PRIVACY_POLICY_URL",
@@ -148,6 +146,10 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Official gomobile runtime. The matching AAR is distributed by the upstream
+    // libbox project through its GitHub Release and JitPack build.
+    implementation("com.github.singbox-android:libbox:1.14.10")
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
