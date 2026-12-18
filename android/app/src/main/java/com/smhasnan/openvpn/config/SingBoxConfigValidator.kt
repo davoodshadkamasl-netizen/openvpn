@@ -1,8 +1,8 @@
 package com.smhasnan.openvpn.config
 
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import io.nekohasekai.libbox.checkConfig
 
 /**
  * Conservative structural validation for sing-box JSON imports.
@@ -16,7 +16,6 @@ object SingBoxConfigValidator {
         "shadowsocks", "vmess", "vless", "trojan", "hysteria", "hysteria2",
         "tuic", "socks", "http", "ssh", "wireguard",
     )
-    private val groupTypes = setOf("selector", "urltest")
 
     data class Result(
         val protocol: String,
@@ -48,8 +47,21 @@ object SingBoxConfigValidator {
             "No supported sing-box outbound was found. Supported types include VLESS, VMess, Trojan, WireGuard and Shadowsocks."
         }
 
-        val selected = endpoints.firstOrNull { it.optString("type").lowercase() !in groupTypes }
-            ?: endpoints.first()
+        // Structural checks provide useful import errors; Libbox validates the
+        // complete schema and protocol-specific options without opening a TUN.
+        try {
+            checkConfig(source)
+        } catch (error: Exception) {
+            val detail = error.message.orEmpty()
+                .replace(Regex("[\\r\\n\\t]+"), " ")
+                .take(240)
+            throw IllegalArgumentException(
+                if (detail.isBlank()) "Libbox rejected this sing-box configuration."
+                else "Libbox rejected this sing-box configuration: $detail",
+            )
+        }
+
+        val selected = endpoints.first()
         val type = selected.optString("type").lowercase()
         if (type == "wireguard") {
             val peers = selected.optJSONArray("peers")
