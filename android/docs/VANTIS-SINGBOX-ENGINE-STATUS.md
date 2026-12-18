@@ -223,3 +223,6 @@ The default-interface callback could be invoked by the network monitor while lib
 - Service teardown and libbox's `closeDefaultInterfaceMonitor` use the same lease path.
 
 This follows the ownership pattern in the SagerNet Android reference `DefaultNetworkMonitor.kt` and prevents a callback from using a listener after its native reference has been closed. It remains a source-level fix pending compilation and runtime network-handover tests.
+
+
+A follow-up edge case was corrected in source commit `922ef1d6107808f7622f5c4bfb548579e871558c`: if libbox registers the exact same `InterfaceUpdateListenerRef` instance again, VANTIS now retains the existing lease instead of closing the object and wrapping the already-closed reference in a new lease.
