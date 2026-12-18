@@ -331,3 +331,17 @@ Still **not verified**:
 - Working connections for any individual protocol or import format.
 
 Do not describe the protocols as operational until real-device connection and traffic tests are completed. No GitHub Actions build, merge, root submodule update, or release was performed.
+
+
+## Follow-up warning cleanup after successful local APK build (2026-12-19)
+
+Source commit: `8378242aa4397221a3f5f62ef34d6ef16d1e0ec3`
+
+The project owner's successful compile reported two warnings in `SingBoxTunnel.kt`:
+
+1. `ConnectivityManager.allNetworks` is deprecated on newer Android releases. The synchronous `getInterfaces` callback still needs a current snapshot of available networks; replacing it with an asynchronous `NetworkCallback` would change the callback contract and cannot be treated as a drop-in replacement. The method now has a narrowly scoped `@Suppress("DEPRECATION")` annotation and a comment explaining this constraint. This suppresses the warning; it does not make the Android API non-deprecated.
+2. Kotlin reported a nullable Java type mismatch at the dynamic proxy factory return. The result of `Class.cast` is now checked explicitly and throws a clear error if the proxy instance is unexpectedly null.
+
+These are small source-level warning/defensive-correctness changes. **They have not yet been compiled locally.** The previously recorded successful compile and APK hash apply to commit `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`, not this newer commit.
+
+The next local verification must use commit `8378242aa4397221a3f5f62ef34d6ef16d1e0ec3` (or a later descendant) before any APK from it is treated as build-verified.
