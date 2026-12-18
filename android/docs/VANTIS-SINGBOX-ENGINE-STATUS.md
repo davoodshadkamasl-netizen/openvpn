@@ -244,3 +244,18 @@ The same iterator comparison also confirmed that upstream `Next()` returns the t
 
 
 The same exhaustion audit covered `NetworkInterfaceIterator`: the pinned Go iterator returns a nil pointer when `Next()` is called after exhaustion. Source commit `f74b7020f211b42393eec9a80cde84ed35b0961c` makes the VANTIS dynamic proxy return null in that case instead of throwing from Kotlin's iterator.
+
+
+
+## Follow-up generated-listener binding compatibility fix (2026-12-19)
+
+Source commit: `9005b399de8e2ae86dc1922ce880bc142810c9d9`
+
+The first local compile on the pinned VANTIS source commit `3237fe3a0dc4d3dedae3499826054b3b84113fe4` failed because the resolved `libbox:1.14.10` dependency did not expose the statically imported Kotlin symbol `InterfaceUpdateListenerRef`.
+
+Correction:
+- Removed the compile-time import and type dependency from `SingBoxTunnel.kt`.
+- The dynamic `PlatformInterface` proxy now retains the callback argument as `Any`.
+- Listener update and close operations are invoked through checked method lookup, while preserving the existing lease and deferred-close synchronization.
+
+This removes the unresolved static symbol without silently skipping the listener operations: a missing runtime method fails explicitly. The change is a compile-compatibility correction, not proof that the listener bridge works at runtime. It still requires a fresh local compile and device tests covering listener registration, network changes, replacement, and close races.
