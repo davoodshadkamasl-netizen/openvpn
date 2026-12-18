@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.smhasnan.openvpn.nativevpn.NativeEngine
+import io.nekohasekai.libbox.checkConfig
 import com.smhasnan.openvpn.util.LogSanitizer
 import com.smhasnan.openvpn.vpn.LogLevel
 import com.smhasnan.openvpn.vpn.VpnController
@@ -72,6 +73,9 @@ class ConfigImporter(
             if (ImportFilePolicy.isSingBoxJson(document.name)) {
                 val config = mainFile.readText(Charsets.UTF_8)
                 val parsed = SingBoxConfigValidator.validate(config)
+                // Validate against the exact bundled sing-box engine, not only
+                // the importer's structural checks. This does not start a tunnel.
+                checkConfig(config)
                 val hash = sha256(config)
                 repository.findByHash(hash)?.let { existing ->
                     repository.select(existing.id)
