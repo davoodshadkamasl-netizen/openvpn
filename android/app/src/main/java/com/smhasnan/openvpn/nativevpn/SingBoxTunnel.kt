@@ -381,13 +381,12 @@ class SingBoxTunnel(
     private fun readString(target: Any, property: String): String =
         invokeGetter(target, property)?.toString().orEmpty()
 
-    private class StringArray(values: List<String>) : StringIterator {
-        private val size = values.size
-        private val iterator = values.iterator()
+    private class StringArray(private val values: List<String>) : StringIterator {
+        private var index = 0
 
-        override fun len(): Int = size
-        override fun hasNext(): Boolean = iterator.hasNext()
-        override fun next(): String = iterator.next()
+        override fun len(): Int = values.size - index
+        override fun hasNext(): Boolean = index < values.size
+        override fun next(): String = values[index++]
     }
 
     private fun readInt(target: Any, property: String): Int =
