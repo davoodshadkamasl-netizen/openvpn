@@ -340,7 +340,7 @@ class SingBoxTunnel(
         return proxy(NetworkInterfaceIterator::class.java) { method, _ ->
             when (method.name) {
                 "hasNext" -> iterator.hasNext()
-                "next" -> iterator.next()
+                "next" -> if (iterator.hasNext()) iterator.next() else null
                 else -> defaultValue(method.returnType)
             }
         }
