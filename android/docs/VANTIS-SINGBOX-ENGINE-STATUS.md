@@ -98,3 +98,36 @@ The current JSON validator recognizes endpoint types including Shadowsocks, VMes
 - Do not merge the root VANTIS PR, move the root submodule pointer, or release without the project owner's explicit approval.
 - Keep VANTIS separate from Wave and every other project.
 - Update this record when a material engineering milestone is verified. Preserve the distinction between source changes, successful compilation, APK creation, and real-device protocol validation.
+
+
+## Follow-up audit: callback dispatch and service lifecycle (2026-12-19)
+
+The service implementation was located at:
+
+`android/app/src/main/java/com/smhasnan/openvpn/vpn/MyVpnService.kt`
+
+The current source was reviewed together with `SingBoxTunnel.kt`. This is an initial source audit, not a completed API-contract audit.
+
+### Findings requiring resolution
+
+1. **Synchronous reload callback re-entry:** the `CommandServerHandler.serviceReload` proxy currently calls `reconnect()` inline. `reconnect()` calls back into `CommandServer.startOrReloadService(...)`. This creates a re-entrant native/API call from a Libbox callback. The exact callback threading/re-entry contract for the pinned 1.14.10 binding has not yet been established, so this is a high-priority risk, not a confirmed defect. Do not label it fixed until the generated 1.14.10 callback contract is checked.
+2. **CommandServer publication order:** `start()` publishes `commandServer` only after `server.start()` and `server.startOrReloadService()` return. If Libbox invokes `serviceReload` during startup, the callback's `reconnect()` sees a null `commandServer`. Whether that callback can occur in this window must be checked against the pinned binding/runtime contract.
+3. **Stop callback and teardown race:** `serviceStop` sets `serviceStopped` and invokes `onStopped()` immediately. The service then schedules cleanup on `serviceScope`; `SingBoxTunnel.close()` may close the same command server and TUN descriptor while startup/reload or another callback is still unwinding. The ownership and serialization guarantees are not yet proven.
+4. **Service-level lifecycle:** `MyVpnService` has a session lock, `starting` and `finishing` atomics, and clears the active session before asynchronous disconnect. `onDestroy()` cancels the scope and closes both engines. These guards are useful, but the interaction between a callback-triggered stop, a concurrent start, and `onDestroy()` still needs a race-focused review.
+5. **Network change path:** the network monitor calls `singBoxSession?.onNetworkChanged()`; that updates the default interface through reflection. The reflected listener method is selected by name and parameter count (four), and invocation failures are logged. The exact callback method signature and the meaning/order of its four arguments must be verified against the pinned binding before considering this path audited.
+
+### Confirmed scope of this pass
+
+- Located and read the actual `MyVpnService.kt` file; previous guesses at its path were incorrect and are superseded by the path above.
+- Traced the sing-box connect path, stop/disconnect path, unexpected `serviceStop` callback, reconnect action, network-change path, and `onDestroy()` cleanup.
+- Identified the above re-entry, publication-order, and teardown-serialization questions.
+- Compared the platform adapter shape with the SagerNet Android platform wrapper. That comparison is useful architectural reference only; it does not replace checking the generated Java API for the pinned `1.14.10` AAR.
+
+### Not yet complete
+
+- Exact method-by-method audit of every `CommandServerHandler` and `PlatformInterface` callback against the generated 1.14.10 API.
+- Proof of callback thread affinity, re-entrancy rules, nullability, and ownership semantics.
+- A serialized lifecycle design and targeted fixes for any confirmed races.
+- Local compile after the latest source commits and real-device tunnel/traffic tests.
+
+No code change is claimed by this audit entry. The branch head at the time of this entry is `4292765d46a50ad72e5e5d3df1418a7dcb5ea142`.
