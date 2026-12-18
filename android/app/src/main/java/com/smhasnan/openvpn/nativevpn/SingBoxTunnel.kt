@@ -15,7 +15,6 @@ import com.smhasnan.openvpn.MainActivity
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionOwner
-import io.nekohasekai.libbox.InterfaceUpdateListenerRef
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
@@ -93,7 +92,7 @@ class SingBoxTunnel(
             "tailscaleHostname" -> "${Build.MANUFACTURER} ${Build.MODEL}"
             "getInterfaces" -> getInterfaces()
             "startDefaultInterfaceMonitor" -> {
-                val listener = args.firstOrNull() as? InterfaceUpdateListenerRef
+                val listener = args.firstOrNull()
                 val previous = synchronized(interfaceListenerLock) {
                     val current = defaultInterfaceListener
                     if (current?.value === listener) {
@@ -346,6 +345,26 @@ class SingBoxTunnel(
         }
     }
 
+    private fun invokeInterfaceListenerUpdate(
+        listener: Any,
+        interfaceName: String,
+        interfaceIndex: Int,
+        isExpensive: Boolean,
+        isConstrained: Boolean,
+    ) {
+        val method = listener.javaClass.methods.firstOrNull {
+            it.name == "updateDefaultInterface" && it.parameterCount == 4
+        } ?: error("libbox interface listener does not expose updateDefaultInterface")
+        method.invoke(listener, interfaceName, interfaceIndex, isExpensive, isConstrained)
+    }
+
+    private fun closeInterfaceListener(listener: Any) {
+        val method = listener.javaClass.methods.firstOrNull {
+            it.name == "close" && it.parameterCount == 0
+        } ?: error("libbox interface listener does not expose close")
+        method.invoke(listener)
+    }
+
     private fun updateDefaultInterface() {
         val listener = synchronized(interfaceListenerLock) { defaultInterfaceListener } ?: return
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -355,7 +374,7 @@ class SingBoxTunnel(
             JavaNetworkInterface.getByName(name)?.index ?: -1
         }.getOrDefault(-1)
         runCatching {
-            listener.use { it.updateDefaultInterface(name, index, false, false) }
+            listener.use { invokeInterfaceListenerUpdate(it, name, index, false, false) }
         }.onFailure {
             onLog("Could not update sing-box default network interface")
         }
@@ -417,14 +436,14 @@ class SingBoxTunnel(
     }
 
     private class InterfaceListenerLease(
-        val value: InterfaceUpdateListenerRef,
+        val value: Any,
     ) {
         private var active = 1
 
         @Volatile
         private var isClosed = false
 
-        fun <T> use(block: (InterfaceUpdateListenerRef) -> T): T? {
+        fun <T> use(block: (Any) -> T): T? {
             synchronized(this) {
                 if (isClosed) return null
                 active++
@@ -435,7 +454,7 @@ class SingBoxTunnel(
                 val shouldClose = synchronized(this) {
                     --active == 0
                 }
-                if (shouldClose) value.close()
+                if (shouldClose) closeInterfaceListener(value)
             }
         }
 
@@ -445,7 +464,7 @@ class SingBoxTunnel(
                 isClosed = true
                 --active == 0
             }
-            if (shouldClose) value.close()
+            if (shouldClose) closeInterfaceListener(value)
         }
     }
 
