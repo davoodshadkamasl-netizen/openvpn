@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### VANTIS sing-box integration record
+
+- Added a durable engineering and verification record at
+  `docs/VANTIS-SINGBOX-ENGINE-STATUS.md`, including completed source commits,
+  libbox 1.14.10 distribution provenance, the owner-supplied Kotlin compile
+  result, explicit unverified items, and the no-Actions/no-APK-artifact workflow.
+- Owner-reported `:app:compileDebugKotlin` result: `BUILD SUCCESSFUL`;
+  Gradle reported all seven actionable tasks `UP-TO-DATE`. The exact local
+  checkout SHA was not supplied, so this is not recorded as a clean rebuild of
+  the latest branch head.
+
+
 ## [1.5.1] - 2026-11-12
 
 ### Security
