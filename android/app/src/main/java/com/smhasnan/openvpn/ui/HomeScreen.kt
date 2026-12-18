@@ -140,9 +140,9 @@ fun HomeScreen(
     ) {
         item {
             ScreenHeader(
-                eyebrow = "OpenVPN Client",
-                title = "Home",
-                subtitle = "Private by design",
+                eyebrow = "SECURE VPN",
+                title = "VANTIS",
+                subtitle = "Fast. Secure. Private.",
             )
         }
 
