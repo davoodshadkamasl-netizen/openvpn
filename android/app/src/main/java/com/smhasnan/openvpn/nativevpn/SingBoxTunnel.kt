@@ -392,8 +392,12 @@ class SingBoxTunnel(
             "libbox returned null for required iterator '$property'"
         }
         when (value) {
-            is Iterable<*> -> return value.filterNotNull()
-            is Array<*> -> return value.filterNotNull()
+            is Iterable<*> -> return value.mapIndexed { index, item ->
+                checkNotNull(item) { "libbox iterator '$property' returned null at index $index" }
+            }
+            is Array<*> -> return value.mapIndexed { index, item ->
+                checkNotNull(item) { "libbox array '$property' contained null at index $index" }
+            }
         }
         val hasNext = value.javaClass.methods.firstOrNull { it.name == "hasNext" && it.parameterCount == 0 }
             ?: error("libbox iterator '$property' has no hasNext() method")
