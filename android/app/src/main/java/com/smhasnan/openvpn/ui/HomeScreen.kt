@@ -152,7 +152,7 @@ fun HomeScreen(
                     EmptyState(
                         icon = { BrandMark(size = 34.dp) },
                         title = "No profile yet",
-                        message = "Import a .ovpn profile to start a private tunnel to your own OpenVPN server.",
+                        message = "Import an .ovpn profile, sing-box JSON, or a text subscription with VLESS, VMess, Trojan, or Shadowsocks links.",
                         actionLabel = if (importing) "Importing…" else "Import profile",
                         onAction = if (importing) null else onImport,
                     )
