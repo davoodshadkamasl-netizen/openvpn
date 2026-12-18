@@ -57,7 +57,13 @@ class ConfigImporter(
         }
 
         val companionDocuments = documents.filterNot { profiles.contains(it) }
-        profiles.map { document -> importOne(document, companionDocuments) }
+        profiles.flatMap { document ->
+            if (ImportFilePolicy.isProxyLinkFile(document.name)) {
+                importProxyDocument(document)
+            } else {
+                listOf(importOne(document, companionDocuments))
+            }
+        }
     }
 
     private suspend fun importOne(
@@ -79,46 +85,10 @@ class ConfigImporter(
             )
             copyBounded(document.uri, mainFile)
 
-            if (ImportFilePolicy.isSingBoxJson(document.name) || ImportFilePolicy.isProxyLinkFile(document.name)) {
+            if (ImportFilePolicy.isSingBoxJson(document.name)) {
                 val source = mainFile.readText(Charsets.UTF_8)
-                val config = if (ImportFilePolicy.isSingBoxJson(document.name)) source else {
-                    val entries = SingBoxUriParser.parseSubscription(source)
-                    require(entries.size == 1) {
-                        "This file contains ${entries.size} proxy links. Multi-profile subscription import is not yet enabled; select a file with one link per profile."
-                    }
-                    entries.single().config
-                }
-                val parsed = SingBoxConfigValidator.validate(config)
-                // Validate against the exact bundled sing-box engine, not only
-                // the importer's structural checks. This does not start a tunnel.
-                Libbox.checkConfig(config)
-                val hash = sha256(config)
-                repository.findByHash(hash)?.let { existing ->
-                    repository.select(existing.id)
-                    return ImportOutcome.Success(document.name, existing.id, alreadyImported = true)
-                }
-                val suggested = ImportFilePolicy.suggestedDisplayName(document.name)
-                val name = ProfileNameValidator.validate(suggested).getOrElse { "Imported sing-box profile" }
-                val now = System.currentTimeMillis()
-                val summary = ProfileSummary(
-                    id = UUID.randomUUID().toString(),
-                    name = name,
-                    emoji = EmojiCatalog.defaultFor(repository.profiles.value.size),
-                    metadata = ProfileMetadata(
-                        serverHost = parsed.serverHost,
-                        serverPort = parsed.serverPort,
-                        protocol = parsed.protocol,
-                        autologin = true,
-                    ),
-                    engine = ProfileEngine.SING_BOX,
-                    createdAt = now,
-                    updatedAt = now,
-                    contentHash = hash,
-                )
-                repository.add(StoredProfile(summary = summary, config = config)).getOrElse {
-                    return ImportOutcome.Failure(document.name, "Could not save the sing-box profile securely.")
-                }
-                return ImportOutcome.Success(document.name, summary.id, alreadyImported = false)
+                val parsed = validateSingBoxConfig(source)
+                return saveSingBoxProfile(document.name, source, parsed)
             }
 
             val writtenNames = mutableSetOf<String>()
@@ -322,6 +292,78 @@ class ConfigImporter(
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    /**
+     * A text subscription may contain several independent share links. Validate
+     * every entry against the pinned Libbox engine before saving any of them.
+     */
+    private suspend fun importProxyDocument(document: PickedDocument): List<ImportOutcome> {
+        val tempDir = File(context.cacheDir, "import-${UUID.randomUUID()}")
+        if (!tempDir.mkdirs()) {
+            return listOf(ImportOutcome.Failure(document.name, "Could not create a private import directory."))
+        }
+        return try {
+            val sourceFile = File(tempDir, "proxy-links.txt")
+            copyBounded(document.uri, sourceFile)
+            val entries = SingBoxUriParser.parseSubscription(sourceFile.readText(Charsets.UTF_8))
+            val validated = entries.map { entry -> entry to validateSingBoxConfig(entry.config) }
+            val baseName = ImportFilePolicy.suggestedDisplayName(document.name)
+            validated.mapIndexed { index, (entry, parsed) ->
+                val name = if (validated.size == 1) document.name else "$baseName ${index + 1}"
+                saveSingBoxProfile(name, entry.config, parsed)
+            }
+        } catch (security: SecurityException) {
+            listOf(ImportOutcome.Failure(document.name, "Access to the selected file was denied."))
+        } catch (io: java.io.IOException) {
+            listOf(ImportOutcome.Failure(document.name, "The selected file could not be read."))
+        } catch (e: Exception) {
+            listOf(ImportOutcome.Failure(document.name, LogSanitizer.sanitize(e.message ?: "Proxy-link import failed.")))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    private fun validateSingBoxConfig(config: String): SingBoxConfigValidator.Result {
+        val parsed = SingBoxConfigValidator.validate(config)
+        // Structural checks are not engine validation. Use the exact bundled
+        // sing-box version before storing any generated or user-provided config.
+        Libbox.checkConfig(config)
+        return parsed
+    }
+
+    private suspend fun saveSingBoxProfile(
+        documentName: String,
+        config: String,
+        parsed: SingBoxConfigValidator.Result,
+    ): ImportOutcome {
+        val hash = sha256(config)
+        repository.findByHash(hash)?.let { existing ->
+            repository.select(existing.id)
+            return ImportOutcome.Success(documentName, existing.id, alreadyImported = true)
+        }
+        val suggested = ImportFilePolicy.suggestedDisplayName(documentName)
+        val name = ProfileNameValidator.validate(suggested).getOrElse { "Imported sing-box profile" }
+        val now = System.currentTimeMillis()
+        val summary = ProfileSummary(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            emoji = EmojiCatalog.defaultFor(repository.profiles.value.size),
+            metadata = ProfileMetadata(
+                serverHost = parsed.serverHost,
+                serverPort = parsed.serverPort,
+                protocol = parsed.protocol,
+                autologin = true,
+            ),
+            engine = ProfileEngine.SING_BOX,
+            createdAt = now,
+            updatedAt = now,
+            contentHash = hash,
+        )
+        repository.add(StoredProfile(summary = summary, config = config)).getOrElse {
+            return ImportOutcome.Failure(documentName, "Could not save the sing-box profile securely.")
+        }
+        return ImportOutcome.Success(documentName, summary.id, alreadyImported = false)
     }
 
     private fun copyBounded(uri: Uri, destination: File) {
