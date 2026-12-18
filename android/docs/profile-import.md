@@ -193,7 +193,7 @@ above.
 
 ## sing-box share-link import
 
-Plain-text files with `.txt`, `.uri` or `.subscription` extensions are recognized as share-link input when no `.ovpn` or sing-box JSON profile is selected in the same picker operation. This avoids treating a selected text companion file as a proxy profile. The current importer accepts one proxy URI per file and converts it into a sing-box 1.14.x TUN configuration before running structural validation and the exact bundled `Libbox.checkConfig()` check.
+Plain-text files with `.txt`, `.uri` or `.subscription` extensions are recognized as share-link input when no `.ovpn` or sing-box JSON profile is selected in the same picker operation. This avoids treating a selected text companion file as a proxy profile. The importer accepts up to 200 proxy URIs per text file and saves each entry as a separate profile. All entries are parsed and validated with the exact bundled `Libbox.checkConfig()` before any profile from that file is saved.
 
 Supported schemes: `vless://`, `vmess://`, `trojan://` and `ss://`. VLESS TCP, WebSocket and gRPC transports are mapped; TLS and REALITY settings are mapped when present. VMess Base64 JSON payloads, Trojan TLS links and legacy/SIP002 Shadowsocks credentials are parsed. Insecure TLS flags, Shadowsocks plugins and unsupported transports are rejected instead of silently ignored.
 
