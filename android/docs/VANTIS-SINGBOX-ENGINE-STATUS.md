@@ -466,3 +466,30 @@ Observed result: `BUILD SUCCESSFUL in 20s`; 49 actionable tasks, 12 executed and
 The owner also ran `git -C .. status --short` and reported no output, indicating no reported working-tree changes in the Android repository.
 
 This verifies Kotlin compilation, the configured debug unit-test task, and debug APK assembly for this exact source commit. It does not establish test coverage, successful installation, VPN runtime behavior, DNS privacy, protocol interoperability, or real traffic routing. No device test has yet been reported.
+
+## Follow-up Android TUN and split-tunnel audit (2026-12-19)
+
+Source commits:
+- `87bf96f7819854cb50da409400eaba9fda6aa3d5`
+- `5a4bed9537042a5e9ea5cf0d602e537daa560ad8`
+- `39f20b1467bcc2a45d11161ab5c08ebaa58b0200`
+- `501c0a9e1ffdee7e0c57301ac00c09563eb8c802`
+
+### Corrections applied
+
+1. **Package inventory is no longer queried when split tunneling is off.** When include/exclude mode is active, a PackageManager exception is now distinguished from a genuinely empty installed-app set. The service stops with a specific error instead of passing an empty set into policy validation and misreporting the cause.
+2. **Exclude-list application is now all-or-nothing.** If Android refuses any `addDisallowedApplication()` call, the connection stops. The previous warning-only path left the selected app inside the tunnel, which was the safer traffic direction, but the requested split policy was only partially applied and the later generic warning could incorrectly claim that every selected app bypassed the VPN.
+3. **Enabled sing-box DNS must provide at least one usable DNS address.** When `autoRoute` is enabled and DNS mode is not `DNSModeDisabled`, blank-only or empty DNS iterator output now aborts TUN establishment. This avoids creating a routed VPN with no DNS server configured in Android, which could otherwise fall back to the underlying network's resolver.
+4. Pure Kotlin tests cover package-inventory exceptions in both split modes, successful inventory loading, and the no-query behavior when split tunneling is off.
+
+### Audit findings retained without speculative changes
+
+- The manifest declares `QUERY_ALL_PACKAGES`, with a comment documenting the Android 11+ package-visibility requirement and the separate Google Play declaration. The permission is present in the source; Play approval is a separate distribution-policy question.
+- `getInterfaces()` uses a synchronous `allNetworks` snapshot because libbox's callback is synchronous. A network may disappear between enumeration and querying its `LinkProperties` or `NetworkCapabilities`; null results and missing interface matches are skipped as stale/unavailable entries. Java interface-enumeration failure itself remains fatal. No evidence currently justifies converting transient per-network nulls into a fatal error.
+- The IPv4/IPv6 default-route fallback is retained. The pinned sing-box TUN documentation states that `inet4_route_address` / `inet6_route_address` provide custom routes **instead of the default** when `auto_route` is enabled. An empty custom route list therefore does not mean “route no traffic”; adding the family default route is consistent with that contract when the TUN has an address for that family.
+- The TUN descriptor remains owned by the Android platform adapter. The pinned libbox service duplicates the returned FD for core packet I/O; closing the retained `ParcelFileDescriptor` during idempotent tunnel teardown is consistent with that ownership split. No lifecycle ordering change was justified by the source reviewed.
+- DNS mode disabled intentionally does not add an Android DNS server. Non-disabled DNS mode now fails if no usable server is exposed.
+
+### Verification boundary
+
+These changes are source edits and pure Kotlin tests only. They have **not** been compiled or run locally. The last owner-confirmed successful local build remains commit `ca62442640890e3d93803f0f515df242faa2a83f`; it does not cover any of the source commits listed above. No GitHub Actions build, APK build, device install, merge, root submodule update, or release was performed.
