@@ -241,3 +241,6 @@ This corrects the adapter to match the pinned iterator semantics throughout cons
 
 
 The same iterator comparison also confirmed that upstream `Next()` returns the type's zero value when exhausted. Source commit `503a77baa9a0f20c1cbfc3016865d0afea3d1339` makes VANTIS's `StringArray.next()` return an empty string after exhaustion instead of throwing an index exception.
+
+
+The same exhaustion audit covered `NetworkInterfaceIterator`: the pinned Go iterator returns a nil pointer when `Next()` is called after exhaustion. Source commit `f74b7020f211b42393eec9a80cde84ed35b0961c` makes the VANTIS dynamic proxy return null in that case instead of throwing from Kotlin's iterator.
