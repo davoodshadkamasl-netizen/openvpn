@@ -470,15 +470,26 @@ class MyVpnService : VpnService() {
                         tunnel.close()
                         throw error
                     }
-                    VpnController.updateDetails(
-                        com.smhasnan.openvpn.vpn.ConnectionDetails(
-                            serverHost = stored.summary.metadata.serverHost,
-                            serverPort = stored.summary.metadata.serverPort,
-                            protocol = stored.summary.metadata.protocol,
-                        ),
-                    )
+                    // Serialize the CONNECTED publication against an unexpected
+                    // libbox serviceStop callback. Otherwise a late stop callback
+                    // can race this state update and leave the UI briefly CONNECTED.
+                    val published = synchronized(sessionLock) {
+                        if (destroyed || finishing.get() || singBoxSession !== tunnel) {
+                            false
+                        } else {
+                            VpnController.updateDetails(
+                                com.smhasnan.openvpn.vpn.ConnectionDetails(
+                                    serverHost = stored.summary.metadata.serverHost,
+                                    serverPort = stored.summary.metadata.serverPort,
+                                    protocol = stored.summary.metadata.protocol,
+                                ),
+                            )
+                            VpnController.engineEvent("CONNECTED", "sing-box service started", false, false)
+                            true
+                        }
+                    }
+                    if (!published) return@launch
                     applyUnderlyingNetwork()
-                    VpnController.engineEvent("CONNECTED", "sing-box service started", false, false)
                     updateNotification()
                     return@launch
                 }
@@ -813,7 +824,12 @@ class MyVpnService : VpnService() {
     }
 
     private fun onSingBoxServiceStopped() {
-        if (destroyed || finishing.get()) return
+        // Claim shutdown under the same lock used when publishing CONNECTED.
+        // This makes the stop callback and the startup success transition ordered.
+        val shouldHandle = synchronized(sessionLock) {
+            !destroyed && finishing.compareAndSet(false, true)
+        }
+        if (!shouldHandle) return
         serviceScope.launch {
             val active = synchronized(sessionLock) {
                 singBoxSession.also { singBoxSession = null }
