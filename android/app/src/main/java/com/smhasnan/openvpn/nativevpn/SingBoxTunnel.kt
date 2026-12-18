@@ -259,8 +259,8 @@ class SingBoxTunnel(
                 builder.addAllowedApplication(packageName.toString())
             }
             for (packageName in readList(options, "excludePackage")) {
-                runCatching { builder.addDisallowedApplication(packageName.toString()) }
-                    .onFailure { onLog("Could not exclude one configured application from the VPN") }
+                // Never silently include an application that libbox explicitly excluded.
+                builder.addDisallowedApplication(packageName.toString())
             }
         }
 
@@ -293,8 +293,11 @@ class SingBoxTunnel(
     @Suppress("DEPRECATION")
     private fun getInterfaces(): NetworkInterfaceIterator {
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val javaInterfaces = runCatching { JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
-            .getOrDefault(emptyList())
+        // An enumeration failure must not be reported to libbox as a valid empty
+        // interface snapshot: that can hide the physical network from the route engine.
+        val javaInterfaces = checkNotNull(JavaNetworkInterface.getNetworkInterfaces()) {
+            "Android returned no network-interface enumeration"
+        }.toList()
         val result = connectivity.allNetworks.mapNotNull { network ->
             val properties = connectivity.getLinkProperties(network) ?: return@mapNotNull null
             val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
@@ -307,12 +310,12 @@ class SingBoxTunnel(
                 else -> Libbox.InterfaceTypeOther
             }
             var flags = 0
-            if (runCatching { networkInterface.isUp }.getOrDefault(false)) {
+            if (networkInterface.isUp) {
                 flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
             }
             if (networkInterface.isLoopback) flags = flags or OsConstants.IFF_LOOPBACK
             if (networkInterface.isPointToPoint) flags = flags or OsConstants.IFF_POINTOPOINT
-            if (runCatching { networkInterface.supportsMulticast() }.getOrDefault(false)) {
+            if (networkInterface.supportsMulticast()) {
                 flags = flags or OsConstants.IFF_MULTICAST
             }
             val addresses = networkInterface.interfaceAddresses.mapNotNull { item ->
@@ -329,7 +332,7 @@ class SingBoxTunnel(
                 .mapNotNull { it.hostAddress }
             LibboxNetworkInterface().apply {
                 index = networkInterface.index
-                mtu = runCatching { networkInterface.mtu }.getOrDefault(0)
+                mtu = networkInterface.mtu
                 this.name = name
                 this.addresses = StringArray(addresses)
                 this.flags = flags
