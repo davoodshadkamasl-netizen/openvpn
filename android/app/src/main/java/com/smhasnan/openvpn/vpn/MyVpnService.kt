@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import com.smhasnan.openvpn.MainActivity
 import com.smhasnan.openvpn.appContainer
 import com.smhasnan.openvpn.config.ProfileCredentials
+import com.smhasnan.openvpn.config.ProfileEngine
 import com.smhasnan.openvpn.config.ProfileImportPolicy
 import com.smhasnan.openvpn.config.ProfileSecurityPolicy
 import com.smhasnan.openvpn.config.ProfileTrustPolicy
@@ -428,6 +429,10 @@ class MyVpnService : VpnService() {
                 val stored: StoredProfile? = repository.get(profileId)
                 if (stored == null) {
                     fail("The selected profile no longer exists.")
+                    return@launch
+                }
+                if (stored.summary.engine != ProfileEngine.OPENVPN) {
+                    fail("This profile uses the sing-box engine, but sing-box tunnel lifecycle is not integrated in this build. It was not passed to OpenVPN.")
                     return@launch
                 }
                 VpnController.prepare(profileId, stored.summary.name, stored.summary.emoji)
