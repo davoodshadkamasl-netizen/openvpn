@@ -10,6 +10,40 @@ import org.junit.Test
 
 class SplitTunnelPolicyTest {
     @Test
+    fun packageInventoryFailureIsExplicitForSplitModes() {
+        assertNull(
+            SplitTunnelPolicy.loadInstalledPackages(SplitTunnelMode.INCLUDE_SELECTED) {
+                throw SecurityException("package visibility failure")
+            },
+        )
+        assertNull(
+            SplitTunnelPolicy.loadInstalledPackages(SplitTunnelMode.EXCLUDE_SELECTED) {
+                throw IllegalStateException("package manager unavailable")
+            },
+        )
+    }
+
+    @Test
+    fun packageInventoryIsNotQueriedWhenSplitTunnelingIsOff() {
+        var queried = false
+        val installed = SplitTunnelPolicy.loadInstalledPackages(SplitTunnelMode.OFF) {
+            queried = true
+            error("must not query PackageManager when split tunneling is off")
+        }
+        assertEquals(emptySet<String>(), installed)
+        assertFalse(queried)
+    }
+
+    @Test
+    fun packageInventoryReturnsCompleteSetWhenLoadSucceeds() {
+        val installed = setOf("a", "b")
+        assertEquals(
+            installed,
+            SplitTunnelPolicy.loadInstalledPackages(SplitTunnelMode.EXCLUDE_SELECTED) { installed },
+        )
+    }
+
+    @Test
     fun effectivePackagesAreTheIntersectionSorted() {
         assertEquals(
             listOf("com.example.b", "com.example.c"),
