@@ -493,3 +493,15 @@ Source commits:
 ### Verification boundary
 
 These changes are source edits and pure Kotlin tests only. They have **not** been compiled or run locally. The last owner-confirmed successful local build remains commit `ca62442640890e3d93803f0f515df242faa2a83f`; it does not cover any of the source commits listed above. No GitHub Actions build, APK build, device install, merge, root submodule update, or release was performed.
+
+## Owner local verification: commit d85dc2e (2026-12-19)
+
+The project owner fetched `origin/fix/vantis-libbox-listener-api`, detached the Android repository at `d85dc2eb580e2c99675dbef0ac41de988e69a1a9`, and ran from the Android project directory:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug
+```
+
+Observed result: `BUILD SUCCESSFUL in 20s`; 49 actionable tasks, 12 executed and 37 up-to-date. The owner confirmed `git -C .. rev-parse HEAD` equals the commit above and `git -C .. status --short` produced no output.
+
+This verifies Kotlin compilation, successful completion of the configured debug unit-test task, and debug APK assembly for commit `d85dc2e`. It does not establish test coverage, runtime VPN behavior, DNS privacy, split-tunnel correctness on-device, or protocol interoperability. The APK SHA-256 was not provided in this verification report. No device install, traffic test, Actions build, merge, root submodule update, or release was performed.
