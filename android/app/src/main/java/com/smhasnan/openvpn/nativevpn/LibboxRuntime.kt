@@ -3,8 +3,8 @@ package com.smhasnan.openvpn.nativevpn
 import android.content.Context
 import android.util.Log
 import com.smhasnan.openvpn.BuildConfig
+import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.SetupOptions
-import io.nekohasekai.libbox.setup
 import java.io.File
 
 /**
@@ -30,26 +30,26 @@ object LibboxRuntime {
         ensureDirectory(workingDirectory)
         ensureDirectory(appContext.cacheDir)
 
-        val options = SetupOptions(
-            basePath = appContext.filesDir.absolutePath,
-            workingPath = workingDirectory.absolutePath,
-            tempPath = appContext.cacheDir.absolutePath,
-            fixAndroidStack = true,
-            commandServerListenPort = 0,
-            commandServerSecret = "",
-            logMaxLines = 3000,
-            debug = BuildConfig.DEBUG,
-            crashReportSource = "VANTIS",
-            appVersion = BuildConfig.VERSION_CODE.toString(),
-            appMarketingVersion = BuildConfig.VERSION_NAME,
-            oomKillerEnabled = false,
-            oomKillerDisabled = false,
-            oomMemoryLimit = 0L,
-            powerReportEnabled = false,
-            platformMetadata = "",
-        )
+        val options = SetupOptions().apply {
+            basePath = appContext.filesDir.absolutePath
+            workingPath = workingDirectory.absolutePath
+            tempPath = appContext.cacheDir.absolutePath
+            fixAndroidStack = true
+            commandServerListenPort = 0
+            commandServerSecret = ""
+            logMaxLines = 3000
+            debug = BuildConfig.DEBUG
+            crashReportSource = "VANTIS"
+            appVersion = BuildConfig.VERSION_CODE.toString()
+            appMarketingVersion = BuildConfig.VERSION_NAME
+            oomKillerEnabled = false
+            oomKillerDisabled = false
+            oomMemoryLimit = 0L
+            powerReportEnabled = false
+            platformMetadata = ""
+        }
 
-        setup(options)
+        Libbox.setup(options)
         initialized = true
         Log.i(TAG, "sing-box Libbox runtime initialized")
     }
