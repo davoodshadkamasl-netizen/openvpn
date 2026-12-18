@@ -145,7 +145,14 @@ class SingBoxTunnel(
         check(!closed.get()) { "sing-box tunnel is closed" }
         val server = checkNotNull(commandServer) { "sing-box command server is not running" }
         serviceStopped = false
-        server.startOrReloadService(config, OverrideOptions(false, emptyList(), emptyList()))
+        server.startOrReloadService(
+            config,
+            OverrideOptions().apply {
+                autoRedirect = false
+                includePackage = StringArray(emptyList<String>().iterator())
+                excludePackage = StringArray(emptyList<String>().iterator())
+            },
+        )
         check(!serviceStopped) { "sing-box stopped while reconnecting" }
     }
 
