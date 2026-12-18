@@ -27,7 +27,7 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "com.smhasnan.openvpn"
+        applicationId = "com.vantis.vpn"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode
