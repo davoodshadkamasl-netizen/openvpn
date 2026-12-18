@@ -9,7 +9,10 @@ object ImportFilePolicy {
     const val MAX_FILE_BYTES = 4L * 1024 * 1024
     const val MAX_NAME_LENGTH = 128
 
-    fun isProfileFile(name: String): Boolean = name.endsWith(".ovpn", ignoreCase = true)
+    fun isProfileFile(name: String): Boolean =
+        name.endsWith(".ovpn", ignoreCase = true) || name.endsWith(".json", ignoreCase = true)
+
+    fun isSingBoxJson(name: String): Boolean = name.endsWith(".json", ignoreCase = true)
 
     fun safeCompanionName(raw: String): String? {
         if (raw.isBlank() || raw.length > MAX_NAME_LENGTH) return null
