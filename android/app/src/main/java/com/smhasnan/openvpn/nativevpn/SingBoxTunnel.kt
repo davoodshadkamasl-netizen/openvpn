@@ -237,9 +237,16 @@ class SingBoxTunnel(
         if (autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
                 val dnsServers = options.dnsServerAddress
+                var addedDnsServers = 0
                 while (dnsServers.hasNext()) {
                     val dnsServer = dnsServers.next()
-                    if (dnsServer.isNotBlank()) builder.addDnsServer(dnsServer)
+                    if (dnsServer.isNotBlank()) {
+                        builder.addDnsServer(dnsServer)
+                        addedDnsServers++
+                    }
+                }
+                check(addedDnsServers > 0) {
+                    "sing-box DNS mode is enabled but no usable TUN DNS server was provided"
                 }
             }
 
