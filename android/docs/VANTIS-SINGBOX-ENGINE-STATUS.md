@@ -556,3 +556,8 @@ Generated configurations use the sing-box 1.14 TUN inbound schema, a proxy final
 ### Verification boundary
 
 The parser, importer integration, and tests are committed source changes only. They have **not** yet been compiled, run as unit tests, checked with the exact bundled `Libbox.checkConfig()`, or exercised on a device. The last owner-confirmed build remains `a66ec0a11b488e0b6edfb2983b21d627d35e8906` and does not include these changes. Do not install an APK until the owner builds the new branch tip successfully and the next test milestone is ready. No GitHub Actions build, merge, root submodule update, or release was performed.
+
+
+### Subscription import follow-up
+
+Commit `ab6e64424366ecc2f818b8c845de7a82d4f650af` extends the text importer to accept up to 200 links in one local subscription file and save each link as a separate profile. Every entry is parsed and passed through the pinned Libbox `checkConfig` validation before any entry from that file is persisted. A malformed entry rejects the file as a whole. Remote subscription URL fetching remains out of scope for this change.
