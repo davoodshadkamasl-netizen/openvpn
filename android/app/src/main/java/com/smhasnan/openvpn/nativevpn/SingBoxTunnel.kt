@@ -155,7 +155,7 @@ class SingBoxTunnel(
                 OverrideOptions().apply {
                     autoRedirect = false
                     includePackage = StringArray(emptyList())
-                    excludePackage = StringArray(emptyList<String>().iterator())
+                    excludePackage = StringArray(emptyList())
                 },
             )
             check(!serviceStopped) { "sing-box stopped while the service was starting" }
@@ -181,8 +181,8 @@ class SingBoxTunnel(
             config,
             OverrideOptions().apply {
                 autoRedirect = false
-                includePackage = StringArray(emptyList<String>().iterator())
-                excludePackage = StringArray(emptyList<String>().iterator())
+                includePackage = StringArray(emptyList())
+                excludePackage = StringArray(emptyList())
             },
         )
         check(!serviceStopped) { "sing-box stopped while reconnecting" }
