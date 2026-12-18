@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenVPNClient"
+rootProject.name = "VANTIS"
 include(":app")
