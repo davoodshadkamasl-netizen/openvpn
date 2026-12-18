@@ -24,7 +24,6 @@ import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.NetworkInterface as JavaNetworkInterface
 import java.util.concurrent.atomic.AtomicBoolean
@@ -265,11 +264,9 @@ class SingBoxTunnel(
             }
             val addresses = networkInterface.interfaceAddresses.mapNotNull { item ->
                 val address = item.address ?: return@mapNotNull null
-                val host = if (address is Inet6Address) {
-                    Inet6Address.getByAddress(address.address).hostAddress
-                } else {
-                    address.hostAddress
-                }
+                // Rebuild from raw bytes to remove any interface scope suffix
+                // (for example, "%wlan0") before passing the prefix to libbox.
+                val host = InetAddress.getByAddress(address.address).hostAddress
                 "$host/${item.networkPrefixLength}"
             }
             val gateways = properties.routes
