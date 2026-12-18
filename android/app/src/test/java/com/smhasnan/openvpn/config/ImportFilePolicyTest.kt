@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ImportFilePolicyTest {
+class ProxyLinkDocumentImportPolicyTest {
     @Test fun recognizesProxyLinkDocumentsWithoutReclassifyingOpenVpnCompanions() {
         assertTrue(ImportFilePolicy.isProxyLinkFile("share.txt"))
         assertTrue(ImportFilePolicy.isProxyLinkFile("subscription.uri"))
