@@ -27,6 +27,20 @@ sealed interface Validation {
 }
 
 object SplitTunnelPolicy {
+    /**
+     * Loads the package inventory only when split tunnelling needs it.
+     * A failed inventory must not be confused with an empty installed-app set:
+     * callers must stop rather than apply a partial or misleading policy.
+     */
+    fun loadInstalledPackages(mode: SplitTunnelMode, load: () -> Set<String>): Set<String>? {
+        if (!mode.usesAppList) return emptySet()
+        return try {
+            load()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** Requested packages that are currently installed, sorted. */
     fun effectivePackages(requested: Set<String>, installed: Set<String>): List<String> =
         requested.filter { it in installed }.sorted()
