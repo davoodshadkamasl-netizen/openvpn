@@ -1095,9 +1095,18 @@ class MyVpnService : VpnService() {
 
             // Issue #17: per-app split tunneling. The policy refuses plans that
             // would protect nothing; the effective list is applied to the TUN.
-            val installedPackages = runCatching {
+            val installedPackages = SplitTunnelPolicy.loadInstalledPackages(settings.splitTunnelMode) {
                 packageManager.getInstalledPackages(0).map { it.packageName }.toSet()
-            }.getOrDefault(emptySet())
+            }
+            if (installedPackages == null) {
+                val reason =
+                    "Android could not enumerate installed apps, so the selected split-tunnel " +
+                        "policy cannot be applied safely. Check package visibility and retry."
+                tunError = reason
+                VpnController.appendLog(LogLevel.ERROR, reason)
+                runCatching { pfd?.close() }
+                return -1
+            }
             when (
                 val splitValidation = SplitTunnelPolicy.validate(
                     settings.splitTunnelMode,
@@ -1162,13 +1171,16 @@ class MyVpnService : VpnService() {
                                 .onFailure { failed++ }
                         }
                         if (failed > 0) {
-                            // Failing to exclude is the safe direction: those apps stay
-                            // inside the tunnel. Never log the package names.
-                            VpnController.appendLog(
-                                LogLevel.WARN,
-                                "$failed selected app(s) could not be excluded from the VPN; " +
-                                    "their traffic still uses the tunnel (protected).",
-                            )
+                            // The apps would remain protected, but the requested split policy
+                            // would be only partially applied. Do not claim it succeeded.
+                            val reason =
+                                "Android refused to exclude $failed selected app(s) from the VPN. " +
+                                    "The split-tunnel policy was not applied completely, so the " +
+                                    "connection was stopped. Re-select the apps and reconnect."
+                            tunError = reason
+                            VpnController.appendLog(LogLevel.ERROR, reason)
+                            runCatching { pfd?.close() }
+                            return -1
                         }
                     }
                     SplitTunnelMode.OFF -> Unit
