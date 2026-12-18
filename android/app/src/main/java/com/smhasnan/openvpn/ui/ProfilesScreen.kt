@@ -99,7 +99,7 @@ fun ProfilesScreen(
                 eyebrow = "Library",
                 title = "Profiles",
                 subtitle = if (profiles.isEmpty()) {
-                    "Import your first OpenVPN profile"
+                    "Import your first VPN profile"
                 } else {
                     "${profiles.size} profile${if (profiles.size == 1) "" else "s"} on this device"
                 },
@@ -187,8 +187,8 @@ fun ProfilesScreen(
                     EmptyState(
                         icon = { ProfileAvatar(emoji = "🛡️", size = 52.dp) },
                         title = "No profiles yet",
-                        message = "Import one or more .ovpn files to get started. Include external certificate or key files in the same picker.",
-                        actionLabel = if (importing) "Importing…" else "Import .ovpn",
+                        message = "Import .ovpn profiles or sing-box JSON configurations. Include external certificate or key files with an .ovpn profile.",
+                        actionLabel = if (importing) "Importing…" else "Import profile",
                         onAction = if (importing) null else onImport,
                         iconBackground = false,
                     )
