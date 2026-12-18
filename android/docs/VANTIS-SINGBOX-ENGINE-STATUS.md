@@ -345,3 +345,29 @@ The project owner's successful compile reported two warnings in `SingBoxTunnel.k
 These are small source-level warning/defensive-correctness changes. **They have not yet been compiled locally.** The previously recorded successful compile and APK hash apply to commit `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`, not this newer commit.
 
 The next local verification must use commit `8378242aa4397221a3f5f62ef34d6ef16d1e0ec3` (or a later descendant) before any APK from it is treated as build-verified.
+
+
+## Follow-up unexpected-stop cleanup race correction (2026-12-19)
+
+Source commit: `f8007c9a0c05e882cd57eb3fac2b0f4cbf710d43`
+
+A concrete startup-failure race was found in `MyVpnService.onSingBoxServiceStopped()`:
+
+- The libbox `serviceStop` callback could claim `finishing` and schedule cleanup.
+- Before that coroutine read `singBoxSession`, the startup failure path could clear the field and close the tunnel.
+- The callback coroutine then returned early because the session field was null. Since `finishing` was already true, the ordinary `fail() -> onSessionFinished()` path could also skip its terminal cleanup, potentially leaving the foreground service running without a tunnel.
+
+Correction:
+- Claim the unexpected stop and detach the current `singBoxSession` in the same `sessionLock` critical section.
+- The cleanup coroutine now proceeds even if no session object was present, ensuring it still clears the desired connection, reports the unexpected stop, updates the notification, and stops the service.
+- Closing the detached session remains safe against a concurrent startup cleanup because `SingBoxTunnel.close()` is idempotent.
+
+This is a source-level race correction based on the observed lock/field ordering. It has **not yet been locally compiled or exercised on a device**.
+
+## Current local verification target
+
+The latest source branch now includes:
+- `8378242aa4397221a3f5f62ef34d6ef16d1e0ec3`: explicit non-null dynamic proxy result and documented suppression of the deprecated synchronous network snapshot API.
+- `f8007c9a0c05e882cd57eb3fac2b0f4cbf710d43`: atomic detach and guaranteed terminal cleanup for an unexpected libbox stop.
+
+The previously verified APK hash belongs to `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`. It does **not** identify the newer source. Re-run local compile, unit tests, and APK assembly on the current branch head before installing a new build.
