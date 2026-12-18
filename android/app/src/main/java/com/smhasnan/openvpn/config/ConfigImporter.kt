@@ -63,8 +63,43 @@ class ConfigImporter(
             return ImportOutcome.Failure(document.name, "Could not create a private import directory.")
         }
         return try {
-            val mainFile = File(tempDir, "profile.ovpn")
+            val mainFile = File(
+                tempDir,
+                if (ImportFilePolicy.isSingBoxJson(document.name)) "config.json" else "profile.ovpn",
+            )
             copyBounded(document.uri, mainFile)
+
+            if (ImportFilePolicy.isSingBoxJson(document.name)) {
+                val config = mainFile.readText(Charsets.UTF_8)
+                val parsed = SingBoxConfigValidator.validate(config)
+                val hash = sha256(config)
+                repository.findByHash(hash)?.let { existing ->
+                    repository.select(existing.id)
+                    return ImportOutcome.Success(document.name, existing.id, alreadyImported = true)
+                }
+                val suggested = ImportFilePolicy.suggestedDisplayName(document.name)
+                val name = ProfileNameValidator.validate(suggested).getOrElse { "Imported sing-box profile" }
+                val now = System.currentTimeMillis()
+                val summary = ProfileSummary(
+                    id = UUID.randomUUID().toString(),
+                    name = name,
+                    emoji = EmojiCatalog.defaultFor(repository.profiles.value.size),
+                    metadata = ProfileMetadata(
+                        serverHost = parsed.serverHost,
+                        serverPort = parsed.serverPort,
+                        protocol = parsed.protocol,
+                        autologin = true,
+                    ),
+                    engine = ProfileEngine.SING_BOX,
+                    createdAt = now,
+                    updatedAt = now,
+                    contentHash = hash,
+                )
+                repository.add(StoredProfile(summary = summary, config = config)).getOrElse {
+                    return ImportOutcome.Failure(document.name, "Could not save the sing-box profile securely.")
+                }
+                return ImportOutcome.Success(document.name, summary.id, alreadyImported = false)
+            }
 
             val writtenNames = mutableSetOf<String>()
             for (companion in companions) {
