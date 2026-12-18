@@ -189,3 +189,12 @@ above.
   the selected documents.
 - Android Storage Access Framework provider quirks are handled with user-facing
   errors rather than assumptions about file paths.
+
+
+## sing-box share-link import
+
+Plain-text files with `.txt`, `.conf`, `.uri` or `.subscription` extensions are recognized as share-link input. The current importer accepts one proxy URI per file and converts supported links into a sing-box 1.14.x TUN configuration before running structural validation and the exact bundled `Libbox.checkConfig()` check.
+
+Supported schemes: `vless://`, `vmess://`, `trojan://` and `ss://`. VLESS TCP, WebSocket and gRPC transports are mapped; TLS and REALITY settings are mapped when present. VMess Base64 JSON payloads, Trojan TLS links and legacy/SIP002 Shadowsocks credentials are parsed. Insecure TLS flags, Shadowsocks plugins and unsupported transports are rejected instead of silently ignored.
+
+Generated configurations route traffic through the selected proxy outbound. The DNS resolver uses HTTPS to Cloudflare through the proxy; a local bootstrap resolver is used only to resolve a domain-name proxy endpoint. The TUN inbound uses sing-box 1.14 fields. This is configuration generation, not proof of a successful connection. Each profile still requires Libbox validation and device-level traffic testing. Multi-link subscription files are rejected for now rather than silently selecting one entry.
