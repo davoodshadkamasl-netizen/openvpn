@@ -210,3 +210,16 @@ Correction:
 This establishes an ordering between the success-state publication and the unexpected-stop callback. It does not prove every native teardown race is eliminated; concurrent reconnect, network handover, service destruction, and callback completion still require runtime validation.
 
 No local compile or device test has been run against this source commit.
+
+
+## Follow-up network-listener ownership fix (2026-12-19)
+
+Source commit: `cb46adeee3bde1cc4f0e29b7e66e228b0d1e3126`
+
+The default-interface callback could be invoked by the network monitor while libbox was closing that listener. A plain reference plus direct `close()` allowed an update/close race. VANTIS now wraps `InterfaceUpdateListenerRef` in a closeable lease:
+- New listeners replace the old lease under a dedicated lock.
+- Each callback acquires a lease use before invoking `updateDefaultInterface`.
+- Closing marks the lease unavailable immediately, but defers the underlying `close()` until in-flight callbacks leave.
+- Service teardown and libbox's `closeDefaultInterfaceMonitor` use the same lease path.
+
+This follows the ownership pattern in the SagerNet Android reference `DefaultNetworkMonitor.kt` and prevents a callback from using a listener after its native reference has been closed. It remains a source-level fix pending compilation and runtime network-handover tests.
