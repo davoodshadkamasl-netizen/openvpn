@@ -505,3 +505,23 @@ The project owner fetched `origin/fix/vantis-libbox-listener-api`, detached the 
 Observed result: `BUILD SUCCESSFUL in 20s`; 49 actionable tasks, 12 executed and 37 up-to-date. The owner confirmed `git -C .. rev-parse HEAD` equals the commit above and `git -C .. status --short` produced no output.
 
 This verifies Kotlin compilation, successful completion of the configured debug unit-test task, and debug APK assembly for commit `d85dc2e`. It does not establish test coverage, runtime VPN behavior, DNS privacy, split-tunnel correctness on-device, or protocol interoperability. The APK SHA-256 was not provided in this verification report. No device install, traffic test, Actions build, merge, root submodule update, or release was performed.
+
+## Follow-up sing-box TUN descriptor lifecycle correction (2026-12-19)
+
+Source commit: `3afeedca8ce1c45599e4b581fb65b87a55080b4c`
+
+The pinned sing-box `v1.14.10` source confirms that `platformInterfaceWrapper.OpenInterface` calls the Android `OpenTun` callback, then duplicates the returned descriptor with `dup(int(tunFd))` for core packet I/O. The original Android `ParcelFileDescriptor` therefore remains separately owned by the platform adapter.
+
+The pinned `daemon/started_service.go` implementation confirms that `CloseService()` interrupts startup and acquires the lifecycle mutex before stopping the current instance. This means it waits for an in-flight service start/open-TUN callback to leave the lifecycle section.
+
+Corrections:
+1. Normal tunnel shutdown now calls `CommandServer.closeService()` before closing the adapter-owned original TUN descriptor. This avoids closing the descriptor while a service startup callback may still be returning it for the core's `dup()`.
+2. Startup-failure cleanup now also closes any TUN descriptor and interface-listener lease that may have been created before startup failed. Previously the catch path closed the command server but left the adapter-owned descriptor retained.
+3. The managed reload path releases the old adapter-owned descriptor before calling `startOrReloadService()`. The old core instance has its own duplicated descriptor and is stopped by sing-box's lifecycle-serialized reload; the new startup can then establish and retain a replacement TUN instead of failing the adapter's existing single-TUN guard.
+4. If reload fails after a replacement descriptor was created, cleanup stops the managed service first and then releases the replacement descriptor and listener lease.
+
+The interface-list enumeration's handling of transient null `LinkProperties` / `NetworkCapabilities` results was compared with the upstream Android implementation at `SagerNet/sing-box-for-android`; that implementation also skips such entries. The VANTIS behavior was retained. The pinned `v1.14.10` `libbox.NetworkInterface` does not expose a DNS search-domain field, so no newer-version property was copied into this pinned AAR integration.
+
+### Verification boundary
+
+This lifecycle correction is a source change only. It has not yet been compiled or tested locally. The last owner-confirmed successful build is commit `d85dc2eb580e2c99675dbef0ac41de988e69a1a9`; it does not include this correction. No Actions build, APK build, device install, merge, root submodule update, or release was performed.
