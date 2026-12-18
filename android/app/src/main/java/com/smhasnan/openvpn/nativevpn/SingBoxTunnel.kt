@@ -52,10 +52,12 @@ class SingBoxTunnel(
     private var tunDescriptor: ParcelFileDescriptor? = null
 
     private val closed = AtomicBoolean(false)
+    @Volatile private var serviceStopped = false
     @Volatile private var defaultInterfaceListener: Any? = null
     private val handler = proxy(CommandServerHandler::class.java) { method, args ->
         when (method.name) {
             "serviceStop" -> {
+                serviceStopped = true
                 onStopped()
                 null
             }
@@ -115,7 +117,9 @@ class SingBoxTunnel(
         val server = newCommandServer(handler, platform)
         try {
             server.start()
+            serviceStopped = false
             server.startOrReloadService(config, OverrideOptions(false, emptyList(), emptyList()))
+            check(!serviceStopped) { "sing-box stopped while the service was starting" }
             commandServer = server
             onLog("sing-box service started")
         } catch (error: Throwable) {
@@ -133,7 +137,9 @@ class SingBoxTunnel(
     fun reconnect() {
         check(!closed.get()) { "sing-box tunnel is closed" }
         val server = checkNotNull(commandServer) { "sing-box command server is not running" }
+        serviceStopped = false
         server.startOrReloadService(config, OverrideOptions(false, emptyList(), emptyList()))
+        check(!serviceStopped) { "sing-box stopped while reconnecting" }
     }
 
     private fun openTun(options: TunOptions): Int {
@@ -208,6 +214,9 @@ class SingBoxTunnel(
         if (!closed.compareAndSet(false, true)) return
         runCatching { tunDescriptor?.close() }
         tunDescriptor = null
+        val listener = defaultInterfaceListener
+        defaultInterfaceListener = null
+        runCatching { listener?.javaClass?.methods?.firstOrNull { it.name == "close" && it.parameterCount == 0 }?.invoke(listener) }
         val server = commandServer
         commandServer = null
         if (server != null) {
@@ -284,7 +293,7 @@ class SingBoxTunnel(
         runCatching {
             val method = listener.javaClass.methods.firstOrNull {
                 it.name == "updateDefaultInterface" && it.parameterCount == 4
-            } ?: return
+            } ?: throw IllegalStateException("Libbox default interface callback is unavailable")
             method.invoke(listener, name, index, false, false)
         }.onFailure {
             onLog("Could not update sing-box default network interface")
