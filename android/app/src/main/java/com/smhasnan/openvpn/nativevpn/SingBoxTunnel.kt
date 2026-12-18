@@ -15,6 +15,7 @@ import com.smhasnan.openvpn.MainActivity
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionOwner
+import io.nekohasekai.libbox.InterfaceUpdateListenerRef
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
@@ -52,7 +53,7 @@ class SingBoxTunnel(
 
     private val closed = AtomicBoolean(false)
     @Volatile private var serviceStopped = false
-    @Volatile private var defaultInterfaceListener: Any? = null
+    @Volatile private var defaultInterfaceListener: InterfaceUpdateListenerRef? = null
     private val handler = proxy(CommandServerHandler::class.java) { method, args ->
         when (method.name) {
             "serviceStop" -> {
@@ -91,14 +92,14 @@ class SingBoxTunnel(
             "tailscaleHostname" -> "${Build.MANUFACTURER} ${Build.MODEL}"
             "getInterfaces" -> getInterfaces()
             "startDefaultInterfaceMonitor" -> {
-                defaultInterfaceListener = args.firstOrNull()
+                defaultInterfaceListener = args.firstOrNull() as? InterfaceUpdateListenerRef
                 updateDefaultInterface()
                 null
             }
             "closeDefaultInterfaceMonitor" -> {
                 val previous = defaultInterfaceListener
                 defaultInterfaceListener = null
-                runCatching { previous?.javaClass?.methods?.firstOrNull { it.name == "close" && it.parameterCount == 0 }?.invoke(previous) }
+                runCatching { previous?.close() }
                 null
             }
             "localDNSTransport" -> null
@@ -148,8 +149,11 @@ class SingBoxTunnel(
         LibboxRuntime.initialize(service)
         val server = CommandServer(handler, platform)
         try {
-            server.start()
             serviceStopped = false
+            server.start()
+            // Publish the live server before starting the managed service.
+            // Libbox may request a reload from inside startOrReloadService().
+            commandServer = server
             server.startOrReloadService(
                 config,
                 OverrideOptions().apply {
@@ -159,9 +163,9 @@ class SingBoxTunnel(
                 },
             )
             check(!serviceStopped) { "sing-box stopped while the service was starting" }
-            commandServer = server
             onLog("sing-box service started")
         } catch (error: Throwable) {
+            if (commandServer === server) commandServer = null
             runCatching { server.closeService() }
             runCatching { server.close() }
             throw error
@@ -262,7 +266,7 @@ class SingBoxTunnel(
         tunDescriptor = null
         val listener = defaultInterfaceListener
         defaultInterfaceListener = null
-        runCatching { listener?.javaClass?.methods?.firstOrNull { it.name == "close" && it.parameterCount == 0 }?.invoke(listener) }
+        runCatching { listener?.close() }
         val server = commandServer
         commandServer = null
         if (server != null) {
@@ -338,10 +342,7 @@ class SingBoxTunnel(
             JavaNetworkInterface.getByName(name)?.index ?: -1
         }.getOrDefault(-1)
         runCatching {
-            val method = listener.javaClass.methods.firstOrNull {
-                it.name == "updateDefaultInterface" && it.parameterCount == 4
-            } ?: throw IllegalStateException("Libbox default interface callback is unavailable")
-            method.invoke(listener, name, index, false, false)
+            listener.updateDefaultInterface(name, index, false, false)
         }.onFailure {
             onLog("Could not update sing-box default network interface")
         }
