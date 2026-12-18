@@ -182,9 +182,10 @@ class SingBoxTunnel(
         val autoRoute = options.autoRoute
         if (autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
-                for (dns in readList(options, "dnsServerAddress")) {
-                    val value = dns.toString()
-                    if (value.isNotBlank()) builder.addDnsServer(value)
+                val dnsServers = options.dnsServerAddress
+                while (dnsServers.hasNext()) {
+                    val dnsServer = dnsServers.next()
+                    if (dnsServer.isNotBlank()) builder.addDnsServer(dnsServer)
                 }
             }
 
