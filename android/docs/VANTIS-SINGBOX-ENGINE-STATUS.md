@@ -274,3 +274,60 @@ Correction:
 - The outer class supplies the callback, preserving the existing deferred-close behavior without an implicit outer-instance reference.
 
 This is a source-level Kotlin compile correction. It has not yet been locally compiled or runtime-tested.
+
+
+## Local compile, unit-test, and APK assembly verification (2026-12-19)
+
+The project owner supplied terminal output from the local Windows/Android Gradle build.
+
+**Exact tested source commit:** `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`
+
+### Kotlin compile
+
+Command:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:compileDebugKotlin
+```
+
+Result: `BUILD SUCCESSFUL` (14 seconds; 7 actionable tasks, 1 executed and 6 up-to-date).
+
+Warnings reported:
+- `ConnectivityManager.allNetworks` usage is deprecated.
+- Kotlin/Java nullable type mismatch warning at `SingBoxTunnel.kt:435`.
+
+No Kotlin compile errors were reported.
+
+### Unit tests and APK assembly
+
+Command:
+
+```powershell
+.\gradlew.bat --no-configuration-cache --no-build-cache :app:testDebugUnitTest :app:assembleDebug
+```
+
+Result: `BUILD SUCCESSFUL` (23 seconds; 49 actionable tasks, 13 executed and 36 up-to-date). The owner confirmed that the expected debug APK exists at:
+
+`android/app/build/outputs/apk/debug/app-debug.apk`
+
+Reported SHA-256:
+
+```text
+777BCD93BA6B8E2920F13F570B85DD320427C8274E9C6CDE4F79C125BC6DEF47
+```
+
+The owner also reported:
+- `git rev-parse HEAD` = `a2248cfd7eaf6926b299b16dd795338e77fbaaaa`
+- `git status --short` returned no entries (clean working tree).
+
+### Verification boundary
+
+This establishes that the exact source commit above compiled, the configured unit-test task completed successfully, and a debug APK was assembled locally with the stated hash. The supplied Gradle summary does not include individual test counts, so it is not evidence of test coverage or that every test meaningfully exercised the sing-box integration.
+
+Still **not verified**:
+- Installation and launch on a physical Android device.
+- Successful sing-box service startup and sustained tunnel operation.
+- Actual traffic routing, DNS behavior, leak resistance, reconnect, or network handover.
+- Working connections for any individual protocol or import format.
+
+Do not describe the protocols as operational until real-device connection and traffic tests are completed. No GitHub Actions build, merge, root submodule update, or release was performed.
