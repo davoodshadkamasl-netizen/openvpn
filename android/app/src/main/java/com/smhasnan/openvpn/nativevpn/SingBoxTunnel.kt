@@ -61,7 +61,10 @@ class SingBoxTunnel(
                 onStopped()
                 null
             }
-            "serviceReload" -> null
+            "serviceReload" -> {
+                reconnect()
+                null
+            }
             "getSystemProxyStatus" -> SystemProxyStatus(false, false)
             "setSystemProxyEnabled", "cancelNotification", "sendNotification" -> null
             "triggerNativeCrash" -> throw IllegalStateException("Native crash trigger is disabled in VANTIS")
