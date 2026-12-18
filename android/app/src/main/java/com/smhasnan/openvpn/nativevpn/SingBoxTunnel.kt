@@ -386,7 +386,7 @@ class SingBoxTunnel(
 
         override fun len(): Int = values.size - index
         override fun hasNext(): Boolean = index < values.size
-        override fun next(): String = values[index++]
+        override fun next(): String = if (index < values.size) values[index++] else ""
     }
 
     private fun readInt(target: Any, property: String): Int =
