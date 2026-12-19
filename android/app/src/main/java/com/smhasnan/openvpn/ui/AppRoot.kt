@@ -102,6 +102,7 @@ fun AppRoot(
     // Small in-app navigation state: the split-tunnel editor replaces the tab
     // content, so there is no navigation library dependency.
     var splitTunnelOpen by rememberSaveable { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var pendingConsent by remember { mutableStateOf<ConnectRequest?>(null) }
     var challengeDialogVisible by remember { mutableStateOf(snapshot.state == VpnState.NEEDS_CHALLENGE) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -176,6 +177,7 @@ fun AppRoot(
     }
 
     BackHandler(enabled = splitTunnelOpen) { splitTunnelOpen = false }
+    BackHandler(enabled = aboutOpen) { aboutOpen = false }
 
     LaunchedEffect(splitTunnelOpen) {
         if (splitTunnelOpen) viewModel.loadInstalledApps()
@@ -188,12 +190,18 @@ fun AppRoot(
         bottomBar = {
             // The split-tunnel editor is a full-screen destination, so the tab
             // bar is hidden while it is open (back returns to Settings).
-            if (!splitTunnelOpen) {
+            if (!splitTunnelOpen && !aboutOpen) {
                 AppBottomBar(selected = tab, onSelect = { tab = it })
             }
         },
     ) { innerPadding ->
-        if (splitTunnelOpen) {
+        if (aboutOpen) {
+            AboutScreen(
+                engineInfo = remember { NativeEngine.engineInfo() },
+                onBack = { aboutOpen = false },
+                modifier = Modifier.padding(innerPadding),
+            )
+        } else if (splitTunnelOpen) {
             SplitTunnelScreen(
                 settings = settings,
                 apps = splitTunnelApps,
@@ -280,6 +288,7 @@ fun AppRoot(
                     notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                         PackageManager.PERMISSION_GRANTED,
+                    onOpenAbout = { aboutOpen = true },
                     onOpenNotificationSettings = {
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
