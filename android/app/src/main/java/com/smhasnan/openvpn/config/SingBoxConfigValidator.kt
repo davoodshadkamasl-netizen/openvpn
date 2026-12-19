@@ -26,7 +26,12 @@ object SingBoxConfigValidator {
                 val peer = peers.getJSONObject(0)
                 require(peer.optString("public_key").isNotBlank()) { "The WireGuard peer has no public_key." }
                 require(peer.optJSONArray("allowed_ips")?.length()?.let { it > 0 } == true) { "The WireGuard peer has no allowed_ips." }
-                return Result("WIREGUARD", peer.optString("address").takeIf { it.isNotBlank() },
+                // Preserve Cloudflare WARP identity after generated-config validation.
+                // The importer stores this Result rather than the parser label.
+                val peerAddress = peer.optString("address")
+                val protocol = if (peerAddress.equals("engage.cloudflareclient.com", ignoreCase = true) ||
+                    peerAddress.endsWith(".engage.cloudflareclient.com", ignoreCase = true)) "WARP" else "WIREGUARD"
+                return Result(protocol, peerAddress.takeIf { it.isNotBlank() },
                     peer.optInt("port", -1).takeIf { it in 1..65535 }?.toString())
             }
         }
