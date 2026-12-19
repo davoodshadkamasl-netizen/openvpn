@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,14 +76,26 @@ fun ProfilesScreen(
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedProtocol by remember { mutableStateOf("All") }
     var renameTarget by remember { mutableStateOf<ProfileSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<ProfileSummary?>(null) }
     var emojiTarget by remember { mutableStateOf<ProfileSummary?>(null) }
 
-    val filtered = remember(profiles, query) {
-        if (query.isBlank()) profiles else profiles.filter {
-            it.name.contains(query, ignoreCase = true) ||
-                it.metadata.serverHost?.contains(query, ignoreCase = true) == true
+    val protocolFilters = remember(profiles) {
+        listOf("All") + profiles.mapNotNull { it.metadata.protocolLabel }
+            .filter(String::isNotBlank)
+            .distinct()
+            .sortedBy(String::lowercase)
+    }
+    val filtered = remember(profiles, query, selectedProtocol) {
+        profiles.filter { profile ->
+            val matchesQuery = query.isBlank() ||
+                profile.name.contains(query, ignoreCase = true) ||
+                profile.metadata.serverHost?.contains(query, ignoreCase = true) == true ||
+                profile.metadata.displayServer?.contains(query, ignoreCase = true) == true
+            val matchesProtocol = selectedProtocol == "All" ||
+                profile.metadata.protocolLabel.equals(selectedProtocol, ignoreCase = true)
+            matchesQuery && matchesProtocol
         }
     }
 
@@ -135,7 +150,7 @@ fun ProfilesScreen(
             )
         }
 
-        if (profiles.size > 4) {
+        if (profiles.isNotEmpty()) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -181,6 +196,26 @@ fun ProfilesScreen(
             }
         }
 
+        if (profiles.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    protocolFilters.forEach { protocol ->
+                        FilterChip(
+                            selected = selectedProtocol == protocol,
+                            onClick = { selectedProtocol = protocol },
+                            label = { Text(protocol) },
+                        )
+                    }
+                }
+            }
+        }
+
         if (profiles.isEmpty()) {
             item {
                 SectionCard {
@@ -201,8 +236,11 @@ fun ProfilesScreen(
                         icon = { ProfileAvatar(emoji = "🔎", size = 52.dp) },
                         title = "No matches",
                         message = "No profile matches “$query”.",
-                        actionLabel = "Clear search",
-                        onAction = { query = "" },
+                        actionLabel = if (selectedProtocol != "All") "Clear filters" else "Clear search",
+                        onAction = {
+                            query = ""
+                            selectedProtocol = "All"
+                        },
                         iconBackground = false,
                     )
                 }
