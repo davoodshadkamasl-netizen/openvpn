@@ -57,6 +57,15 @@ class SingBoxUriParserTest {
         val links = "vless://123e4567-e89b-12d3-a456-426614174000@one.example.com:443?security=tls\n# comment\ntrojan://pass@two.example.com:443"
         assertEquals(2, SingBoxUriParser.parseSubscription(links).size)
     }
+
+    @Test fun parsesBase64EncodedSubscriptionAndWrappedBase64() {
+        val links = "vless://123e4567-e89b-12d3-a456-426614174000@one.example.com:443?security=tls\\ntrojan://pass@two.example.com:443"
+        val encoded = Base64.getEncoder().encodeToString(links.toByteArray())
+        assertEquals(2, SingBoxUriParser.parseSubscription(encoded).size)
+
+        val wrapped = encoded.chunked(24).joinToString("\\n")
+        assertEquals(2, SingBoxUriParser.parseSubscription(wrapped).size)
+    }
     @Test fun parsesStandardWireGuardConfigIntoSingBoxEndpoint() {
         val source = """
             [Interface]
