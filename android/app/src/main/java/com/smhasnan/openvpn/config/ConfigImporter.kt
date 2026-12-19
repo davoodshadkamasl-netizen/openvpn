@@ -295,6 +295,16 @@ class ConfigImporter(
      * A text subscription may contain several independent share links. Validate
      * every entry against the pinned Libbox engine before saving any of them.
      */
+    suspend fun importSubscriptionUrl(rawUrl: String): List<ImportOutcome> = withContext(Dispatchers.IO) {
+        val sourceName = "Subscription"
+        try {
+            val source = SubscriptionFetcher.fetch(rawUrl)
+            importProxySource(sourceName, source)
+        } catch (e: Exception) {
+            listOf(ImportOutcome.Failure(sourceName, LogSanitizer.sanitize(e.message ?: "Subscription import failed.")))
+        }
+    }
+
     private suspend fun importProxyDocument(document: PickedDocument): List<ImportOutcome> {
         val tempDir = File(context.cacheDir, "import-${UUID.randomUUID()}")
         if (!tempDir.mkdirs()) {
@@ -303,18 +313,7 @@ class ConfigImporter(
         return try {
             val sourceFile = File(tempDir, "proxy-links.txt")
             copyBounded(document.uri, sourceFile)
-            val source = sourceFile.readText(Charsets.UTF_8)
-            val entries = if (source.lineSequence().any { it.trim().equals("[Interface]", ignoreCase = true) }) {
-                listOf(SingBoxUriParser.parseWireGuardConfig(source))
-            } else {
-                SingBoxUriParser.parseSubscription(source)
-            }
-            val validated = entries.map { entry -> entry to validateSingBoxConfig(entry.config) }
-            val baseName = ImportFilePolicy.suggestedDisplayName(document.name)
-            validated.mapIndexed { index, (entry, parsed) ->
-                val name = if (validated.size == 1) document.name else "$baseName ${index + 1}"
-                saveSingBoxProfile(name, entry.config, parsed)
-            }
+            importProxySource(document.name, sourceFile.readText(Charsets.UTF_8))
         } catch (security: SecurityException) {
             listOf(ImportOutcome.Failure(document.name, "Access to the selected file was denied."))
         } catch (io: java.io.IOException) {
@@ -323,6 +322,20 @@ class ConfigImporter(
             listOf(ImportOutcome.Failure(document.name, LogSanitizer.sanitize(e.message ?: "Proxy-link import failed.")))
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    private suspend fun importProxySource(documentName: String, source: String): List<ImportOutcome> {
+        val entries = if (source.lineSequence().any { it.trim().equals("[Interface]", ignoreCase = true) }) {
+            listOf(SingBoxUriParser.parseWireGuardConfig(source))
+        } else {
+            SingBoxUriParser.parseSubscription(source)
+        }
+        val validated = entries.map { entry -> entry to validateSingBoxConfig(entry.config) }
+        val baseName = ImportFilePolicy.suggestedDisplayName(documentName)
+        return validated.mapIndexed { index, (entry, parsed) ->
+            val name = if (validated.size == 1) documentName else "$baseName ${index + 1}"
+            saveSingBoxProfile(name, entry.config, parsed)
         }
     }
 
