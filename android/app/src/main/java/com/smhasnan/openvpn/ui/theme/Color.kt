@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 val HeroTop = Color(0xFF071333)
 val HeroBottom = Color(0xFF102D70)
 val HeroAccent = Color(0xFF19B8FF)
+val HeroConnected = Color(0xFF35D39A)
 val HeroText = Color(0xFFF4FFF8)
 val HeroMuted = Color(0xFFB8C9F2)
 val HeroLine = Color(0xFF294A91)
