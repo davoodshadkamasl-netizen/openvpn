@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ import com.smhasnan.openvpn.vpn.VpnTileService
 private enum class AppTab(val label: String) {
     HOME("Home"),
     PROFILES("Profiles"),
+    PROTOCOLS("Protocols"),
     LOGS("Logs"),
     SETTINGS("Settings"),
 }
@@ -100,6 +102,7 @@ fun AppRoot(
     // Small in-app navigation state: the split-tunnel editor replaces the tab
     // content, so there is no navigation library dependency.
     var splitTunnelOpen by rememberSaveable { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var pendingConsent by remember { mutableStateOf<ConnectRequest?>(null) }
     var challengeDialogVisible by remember { mutableStateOf(snapshot.state == VpnState.NEEDS_CHALLENGE) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -174,6 +177,7 @@ fun AppRoot(
     }
 
     BackHandler(enabled = splitTunnelOpen) { splitTunnelOpen = false }
+    BackHandler(enabled = aboutOpen) { aboutOpen = false }
 
     LaunchedEffect(splitTunnelOpen) {
         if (splitTunnelOpen) viewModel.loadInstalledApps()
@@ -186,12 +190,18 @@ fun AppRoot(
         bottomBar = {
             // The split-tunnel editor is a full-screen destination, so the tab
             // bar is hidden while it is open (back returns to Settings).
-            if (!splitTunnelOpen) {
+            if (!splitTunnelOpen && !aboutOpen) {
                 AppBottomBar(selected = tab, onSelect = { tab = it })
             }
         },
     ) { innerPadding ->
-        if (splitTunnelOpen) {
+        if (aboutOpen) {
+            AboutScreen(
+                engineInfo = remember { NativeEngine.engineInfo() },
+                onBack = { aboutOpen = false },
+                modifier = Modifier.padding(innerPadding),
+            )
+        } else if (splitTunnelOpen) {
             SplitTunnelScreen(
                 settings = settings,
                 apps = splitTunnelApps,
@@ -240,6 +250,17 @@ fun AppRoot(
                     modifier = Modifier.padding(innerPadding),
                 )
 
+                AppTab.PROTOCOLS -> ProtocolsScreen(
+                    profiles = profiles,
+                    importing = importing,
+                    onImport = { importLauncher.launch(arrayOf("*/*")) },
+                    onSelectProfile = { profileId ->
+                        viewModel.selectProfile(profileId)
+                        tab = AppTab.HOME
+                    },
+                    modifier = Modifier.padding(innerPadding),
+                )
+
                 AppTab.LOGS -> LogsScreen(
                     logs = viewModel.logs,
                     onClear = viewModel::clearLogs,
@@ -267,6 +288,7 @@ fun AppRoot(
                     notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                         PackageManager.PERMISSION_GRANTED,
+                    onOpenAbout = { aboutOpen = true },
                     onOpenNotificationSettings = {
                         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -315,6 +337,7 @@ private val AppTab.icon: ImageVector
     get() = when (this) {
         AppTab.HOME -> Icons.Filled.Home
         AppTab.PROFILES -> Icons.Filled.Person
+        AppTab.PROTOCOLS -> Icons.Filled.Security
         AppTab.LOGS -> Icons.AutoMirrored.Filled.List
         AppTab.SETTINGS -> Icons.Filled.Settings
     }

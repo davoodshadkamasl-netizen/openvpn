@@ -84,6 +84,7 @@ fun SettingsScreen(
     onRunSelfTest: () -> Unit,
     notificationsGranted: Boolean,
     onOpenNotificationSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -480,46 +481,11 @@ fun SettingsScreen(
         item {
             SectionLabel("About")
             SectionCard {
-                Row(verticalAlignment = Alignment.Top) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "OpenVPN Client uses the official OpenVPN 3 Core engine for protocol, " +
-                                "TLS, certificate validation, and packet processing.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Profiles, credentials, and logs never leave the device. Logs are " +
-                                "kept in memory and sanitized before display.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                DividerLine()
-                Spacer(Modifier.height(4.dp))
                 LinkRow(
-                    title = "Privacy policy",
-                    subtitle = "What the app stores, the optional public-IP check, and what never leaves the device.",
-                    trailingLabel = "Open",
-                    onClick = {
-                        runCatching { uriHandler.openUri(BuildConfig.PRIVACY_POLICY_URL) }
-                    },
+                    title = "About VANTIS",
+                    subtitle = "App version, engine details, privacy, and open-source licenses.",
+                    trailingLabel = "View",
+                    onClick = onOpenAbout,
                 )
             }
         }

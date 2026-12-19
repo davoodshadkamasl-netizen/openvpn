@@ -75,7 +75,7 @@ enum class CipherPolicy {
 
 @Immutable
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val biometricLock: Boolean = false,
     val blockUnusedFamilies: Boolean = true,
     val autoCheckIp: Boolean = true,
@@ -183,7 +183,7 @@ class SettingsRepository(
     fun settingsNow(): AppSettings = _settings.value
 
     private fun readSettings(): AppSettings = AppSettings(
-        themeMode = enumOrDefault(prefs.getString(KEY_THEME, null), ThemeMode.SYSTEM),
+        themeMode = enumOrDefault(prefs.getString(KEY_THEME, null), ThemeMode.DARK),
         biometricLock = prefs.getBoolean(KEY_BIOMETRIC, false),
         blockUnusedFamilies = prefs.getBoolean(KEY_BLOCK_FAMILIES, true),
         autoCheckIp = prefs.getBoolean(KEY_AUTO_IP, true),
