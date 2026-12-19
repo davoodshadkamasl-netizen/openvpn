@@ -217,7 +217,7 @@ class MyVpnService : VpnService() {
                         serviceScope.launch {
                             runCatching { singBox?.reconnect() }
                                 .onSuccess {
-                                    VpnController.engineEvent("CONNECTED", "sing-box service reloaded", false, false)
+                                    VpnController.engineEvent("CONNECTING", "sing-box service reloaded; remote connectivity is not yet verified", false, false)
                                     updateNotification()
                                 }
                                 .onFailure { fail("sing-box reconnect failed: ${it.message ?: it.javaClass.simpleName}") }
@@ -484,7 +484,7 @@ class MyVpnService : VpnService() {
                                     protocol = stored.summary.metadata.protocol,
                                 ),
                             )
-                            VpnController.engineEvent("CONNECTED", "sing-box service started", false, false)
+                            VpnController.engineEvent("CONNECTING", "sing-box service and Android TUN started; remote connectivity is not yet verified", false, false)
                             true
                         }
                     }
