@@ -16,7 +16,19 @@ object SingBoxUriParser {
 
     fun parseSubscription(source: String): List<Parsed> {
         require(source.toByteArray(Charsets.UTF_8).size <= ImportFilePolicy.MAX_FILE_BYTES) { "The subscription file is too large." }
-        val links = source.lineSequence().map(String::trim)
+        // Providers commonly publish either a plain list of share URIs or a
+        // Base64-encoded list. Decode only when the input does not already contain
+        // a recognized URI; never silently discard an unrecognized plain-text file.
+        val rawLines = source.lineSequence().map(String::trim)
+            .filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+        val hasShareUri = rawLines.any { line ->
+            val scheme = line.substringBefore("://", "").lowercase()
+            scheme in setOf("vless", "vmess", "trojan", "ss")
+        }
+        val subscriptionText = if (hasShareUri) source else {
+            runCatching { decodeBase64(source) }.getOrNull() ?: source
+        }
+        val links = subscriptionText.lineSequence().map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
         require(links.isNotEmpty()) { "The subscription file contains no proxy links." }
         require(links.size <= MAX_SUBSCRIPTION_ENTRIES) { "The subscription contains too many entries." }
@@ -314,7 +326,8 @@ object SingBoxUriParser {
     private fun decode(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.name())
 
     private fun decodeBase64(value: String): String {
-        val normalized = value.replace('-', '+').replace('_', '/')
+        // Subscription providers may wrap Base64 across lines or use Base64URL.
+        val normalized = value.filterNot(Char::isWhitespace).replace('-', '+').replace('_', '/')
         val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
         return try { String(Base64.getDecoder().decode(padded), StandardCharsets.UTF_8).trim() }
         catch (_: Exception) { throw IllegalArgumentException("The encoded proxy link is not valid Base64.") }
