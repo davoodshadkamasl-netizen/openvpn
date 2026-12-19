@@ -23,7 +23,7 @@ object SingBoxUriParser {
             .filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
         val hasShareUri = rawLines.any { line ->
             val scheme = line.substringBefore("://", "").lowercase()
-            scheme in setOf("vless", "vmess", "trojan", "ss")
+            scheme in setOf("vless", "vmess", "trojan", "ss", "hysteria2")
         }
         val subscriptionText = if (hasShareUri) source else {
             runCatching { decodeBase64(source) }.getOrNull() ?: source
@@ -49,7 +49,8 @@ object SingBoxUriParser {
             "vmess" -> parseVmess(text)
             "trojan" -> parseTrojan(text)
             "ss" -> parseShadowsocks(text)
-            else -> throw IllegalArgumentException("Unsupported link scheme. Supported links: vless://, vmess://, trojan:// and ss://.")
+            "hysteria2" -> parseHysteria2(text)
+            else -> throw IllegalArgumentException("Unsupported link scheme. Supported links: vless://, vmess://, trojan://, ss:// and hysteria2://.")
         }
         return Parsed(buildConfig(outbound), outbound.getString("type").uppercase(), outbound.getString("server"), outbound.getInt("server_port"))
     }
@@ -243,6 +244,33 @@ object SingBoxUriParser {
         val query = query(uri)
         require(query["plugin"].isNullOrBlank()) { "Shadowsocks SIP003 plugins are not supported yet; the plugin option was not ignored." }
         return baseOutbound("shadowsocks", uri).put("method", method).put("password", password)
+    }
+
+    private fun parseHysteria2(text: String): JSONObject {
+        val uri = parseUri(text, "hysteria2")
+        val password = decode(uri.rawUserInfo.orEmpty())
+        require(password.isNotBlank()) { "Hysteria2 link has no password." }
+        val options = query(uri)
+        require(options["insecure"] !in setOf("1", "true", "yes")) {
+            "Hysteria2 link disables TLS certificate verification. Import was rejected."
+        }
+        val outbound = baseOutbound("hysteria2", uri).put("password", password)
+        val tls = JSONObject().put("enabled", true)
+        options["sni"]?.takeIf(String::isNotBlank)?.let { tls.put("server_name", it) }
+        options["alpn"]?.takeIf(String::isNotBlank)?.let {
+            tls.put("alpn", JSONArray(it.split(',').map(String::trim).filter(String::isNotEmpty)))
+        }
+        outbound.put("tls", tls)
+        val obfsType = options["obfs"].orEmpty()
+        val obfsPassword = options["obfs-password"].orEmpty()
+        require(obfsType.isEmpty() == obfsPassword.isEmpty()) {
+            "Hysteria2 obfuscation requires both obfs and obfs-password."
+        }
+        if (obfsType.isNotEmpty()) {
+            require(obfsType == "salamander") { "Unsupported Hysteria2 obfuscation: $obfsType." }
+            outbound.put("obfs", JSONObject().put("type", "salamander").put("password", obfsPassword))
+        }
+        return outbound
     }
 
     private fun baseOutbound(type: String, uri: URI): JSONObject {
