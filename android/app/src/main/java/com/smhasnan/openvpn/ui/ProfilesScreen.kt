@@ -139,9 +139,8 @@ fun ProfilesScreen(
                             Text("URL", style = MaterialTheme.typography.labelLarge)
                         }
                     }
-
+                },
             )
-        }
 
         if (profiles.size > 4) {
             item {
