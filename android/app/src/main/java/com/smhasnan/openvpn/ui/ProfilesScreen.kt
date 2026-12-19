@@ -141,6 +141,7 @@ fun ProfilesScreen(
                     }
                 },
             )
+        }
 
         if (profiles.size > 4) {
             item {
