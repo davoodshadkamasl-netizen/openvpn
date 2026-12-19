@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ import com.smhasnan.openvpn.vpn.VpnTileService
 private enum class AppTab(val label: String) {
     HOME("Home"),
     PROFILES("Profiles"),
+    PROTOCOLS("Protocols"),
     LOGS("Logs"),
     SETTINGS("Settings"),
 }
@@ -240,6 +242,17 @@ fun AppRoot(
                     modifier = Modifier.padding(innerPadding),
                 )
 
+                AppTab.PROTOCOLS -> ProtocolsScreen(
+                    profiles = profiles,
+                    importing = importing,
+                    onImport = { importLauncher.launch(arrayOf("*/*")) },
+                    onSelectProfile = { profileId ->
+                        viewModel.selectProfile(profileId)
+                        tab = AppTab.HOME
+                    },
+                    modifier = Modifier.padding(innerPadding),
+                )
+
                 AppTab.LOGS -> LogsScreen(
                     logs = viewModel.logs,
                     onClear = viewModel::clearLogs,
@@ -315,6 +328,7 @@ private val AppTab.icon: ImageVector
     get() = when (this) {
         AppTab.HOME -> Icons.Filled.Home
         AppTab.PROFILES -> Icons.Filled.Person
+        AppTab.PROTOCOLS -> Icons.Filled.Security
         AppTab.LOGS -> Icons.AutoMirrored.Filled.List
         AppTab.SETTINGS -> Icons.Filled.Settings
     }
