@@ -233,6 +233,7 @@ fun AppRoot(
                     selectedId = selectedProfile?.id,
                     importing = importing,
                     onImport = { importLauncher.launch(arrayOf("*/*")) },
+                    onImportSubscription = viewModel::importSubscriptionUrl,
                     onSelect = viewModel::selectProfile,
                     onRename = viewModel::renameProfile,
                     onDelete = viewModel::deleteProfile,
