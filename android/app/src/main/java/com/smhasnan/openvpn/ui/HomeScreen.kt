@@ -67,6 +67,7 @@ import com.smhasnan.openvpn.ui.components.SectionLabel
 import com.smhasnan.openvpn.ui.components.StatTile
 import com.smhasnan.openvpn.ui.theme.Dimens
 import com.smhasnan.openvpn.ui.theme.HeroAccent
+import com.smhasnan.openvpn.ui.theme.HeroConnected
 import com.smhasnan.openvpn.ui.theme.HeroBottom
 import com.smhasnan.openvpn.ui.theme.HeroDanger
 import com.smhasnan.openvpn.ui.theme.HeroMuted
@@ -438,7 +439,7 @@ private fun ConnectionHero(
                     colors = if (connected) {
                         ButtonDefaults.buttonColors(
                             containerColor = Color.White.copy(alpha = 0.10f),
-                            contentColor = HeroAccent,
+                            contentColor = HeroConnected,
                             disabledContainerColor = Color.White.copy(alpha = 0.06f),
                             disabledContentColor = HeroMuted,
                         )
@@ -451,7 +452,7 @@ private fun ConnectionHero(
                         )
                     },
                     border = if (connected) {
-                        BorderStroke(1.dp, HeroAccent.copy(alpha = 0.45f))
+                        BorderStroke(1.dp, HeroConnected.copy(alpha = 0.55f))
                     } else {
                         null
                     },
@@ -460,7 +461,7 @@ private fun ConnectionHero(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = if (connected) HeroAccent else HeroTop,
+                            color = if (connected) HeroConnected else HeroTop,
                         )
                         Spacer(Modifier.width(10.dp))
                     }
@@ -497,7 +498,7 @@ private fun ConnectionHero(
 private fun HeroStatusPill(state: VpnState, paused: Boolean) {
     val dotColor = when {
         paused -> StatusAmberLight
-        state == VpnState.CONNECTED -> HeroAccent
+        state == VpnState.CONNECTED -> HeroConnected
         state == VpnState.CONNECTING || state == VpnState.PREPARING ||
             state == VpnState.RECONNECTING || state == VpnState.DISCONNECTING -> StatusAmberLight
         state == VpnState.AUTH_FAILED || state == VpnState.ERROR -> HeroDanger
