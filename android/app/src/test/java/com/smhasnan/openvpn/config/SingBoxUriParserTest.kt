@@ -25,6 +25,26 @@ class SingBoxUriParserTest {
         assertEquals(8443, parsed.serverPort)
     }
 
+
+    @Test fun parsesHysteria2TlsAndSalamanderObfuscation() {
+        val parsed = SingBoxUriParser.parse(
+            "hysteria2://secret%2Bpassword@edge.example.net:443/?sni=cdn.example.net&obfs=salamander&obfs-password=mask"
+        )
+        val config = JSONObject(parsed.config)
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("HYSTERIA2", parsed.protocol)
+        assertEquals("secret+password", outbound.getString("password"))
+        assertEquals("cdn.example.net", outbound.getJSONObject("tls").getString("server_name"))
+        assertEquals("salamander", outbound.getJSONObject("obfs").getString("type"))
+    }
+
+    @Test fun rejectsHysteria2WithInsecureTls() {
+        val error = runCatching {
+            SingBoxUriParser.parse("hysteria2://secret@edge.example.net:443/?insecure=1")
+        }.exceptionOrNull()
+        assertEquals("Hysteria2 link disables TLS certificate verification. Import was rejected.", error?.message)
+    }
+
     @Test fun parsesTrojanAndShadowsocksLinks() {
         val trojan = SingBoxUriParser.parse("trojan://secret@trojan.example.com:443?sni=trojan.example.com")
         assertEquals("TROJAN", trojan.protocol)
