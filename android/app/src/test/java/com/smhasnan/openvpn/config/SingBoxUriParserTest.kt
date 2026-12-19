@@ -84,6 +84,24 @@ class SingBoxUriParserTest {
         assertEquals("10.2.0.1", root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).getString("server"))
     }
 
+    @Test fun validatorPreservesWarpIdentityAfterGeneratedConfigValidation() {
+        val source = """
+            [Interface]
+            PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+            Address = 172.16.0.2/32
+            DNS = 1.1.1.1
+            [Peer]
+            PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+            AllowedIPs = 0.0.0.0/0, ::/0
+            Endpoint = engage.cloudflareclient.com:2408
+        """.trimIndent()
+        val parsed = SingBoxUriParser.parseWireGuardConfig(source)
+        val validated = SingBoxConfigValidator.validate(parsed.config)
+        assertEquals("WARP", validated.protocol)
+        assertEquals("engage.cloudflareclient.com", validated.serverHost)
+        assertEquals("2408", validated.serverPort)
+    }
+
     @Test fun recognizesCloudflareWarpWireGuardProfile() {
         val source = """
             [Interface]
