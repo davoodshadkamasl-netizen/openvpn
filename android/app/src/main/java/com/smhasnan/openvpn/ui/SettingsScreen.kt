@@ -84,6 +84,7 @@ fun SettingsScreen(
     onRunSelfTest: () -> Unit,
     notificationsGranted: Boolean,
     onOpenNotificationSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -480,48 +481,11 @@ fun SettingsScreen(
         item {
             SectionLabel("About")
             SectionCard {
-                Row(verticalAlignment = Alignment.Top) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "VANTIS uses the pinned OpenVPN 3 Core engine for OpenVPN protocol handling, " +
-                                "TLS, certificate validation, and packet processing. Other protocol " +
-                                "engines are listed only when their profiles are imported.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Profiles and credentials are stored locally. The optional public-IP check " +
-                                "contacts its configured IP service; connection metadata may also " +
-                                "be visible to the VPN provider. Logs are kept in memory and sanitized.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                DividerLine()
-                Spacer(Modifier.height(4.dp))
                 LinkRow(
-                    title = "Privacy policy",
-                    subtitle = "What the app stores, the optional public-IP check, and what never leaves the device.",
-                    trailingLabel = "Open",
-                    onClick = {
-                        runCatching { uriHandler.openUri(BuildConfig.PRIVACY_POLICY_URL) }
-                    },
+                    title = "About VANTIS",
+                    subtitle = "App version, engine details, privacy, and open-source licenses.",
+                    trailingLabel = "View",
+                    onClick = onOpenAbout,
                 )
             }
         }
