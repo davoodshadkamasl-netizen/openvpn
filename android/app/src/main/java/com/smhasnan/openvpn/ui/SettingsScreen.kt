@@ -497,15 +497,17 @@ fun SettingsScreen(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "OpenVPN Client uses the official OpenVPN 3 Core engine for protocol, " +
-                                "TLS, certificate validation, and packet processing.",
+                            text = "VANTIS uses the pinned OpenVPN 3 Core engine for OpenVPN protocol handling, " +
+                                "TLS, certificate validation, and packet processing. Other protocol " +
+                                "engines are listed only when their profiles are imported.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Profiles, credentials, and logs never leave the device. Logs are " +
-                                "kept in memory and sanitized before display.",
+                            text = "Profiles and credentials are stored locally. The optional public-IP check " +
+                                "contacts its configured IP service; connection metadata may also " +
+                                "be visible to the VPN provider. Logs are kept in memory and sanitized.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
