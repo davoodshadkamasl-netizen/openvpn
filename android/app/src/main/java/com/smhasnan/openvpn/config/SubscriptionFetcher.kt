@@ -90,7 +90,7 @@ object SubscriptionFetcher {
         require(uri.scheme.equals("https", ignoreCase = true)) {
             "Subscription URLs must use HTTPS."
         }
-        require(!uri.rawUserInfo.isNullOrEmpty().not()) {
+        require(uri.rawUserInfo.isNullOrEmpty()) {
             "Subscription URLs must not contain embedded credentials."
         }
         require(uri.host.isNullOrBlank().not()) { "Subscription URL has no valid host." }
