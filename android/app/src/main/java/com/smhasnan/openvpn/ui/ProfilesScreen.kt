@@ -31,6 +31,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +69,7 @@ fun ProfilesScreen(
     selectedId: String?,
     importing: Boolean,
     onImport: () -> Unit,
+    onImportSubscription: (String) -> Unit,
     onSelect: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
@@ -76,6 +80,8 @@ fun ProfilesScreen(
     var renameTarget by remember { mutableStateOf<ProfileSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<ProfileSummary?>(null) }
     var emojiTarget by remember { mutableStateOf<ProfileSummary?>(null) }
+    var subscriptionDialogVisible by remember { mutableStateOf(false) }
+    var subscriptionUrl by remember { mutableStateOf("") }
 
     val filtered = remember(profiles, query) {
         if (query.isBlank()) profiles else profiles.filter {
@@ -104,34 +110,36 @@ fun ProfilesScreen(
                     "${profiles.size} profile${if (profiles.size == 1) "" else "s"} on this device"
                 },
                 action = {
-                    Button(
-                        onClick = onImport,
-                        enabled = !importing,
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        modifier = Modifier.height(42.dp),
-                    ) {
-                        if (importing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = onImport,
+                            enabled = !importing,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier.height(42.dp),
+                        ) {
+                            if (importing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                            } else {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(if (importing) "Importing" else "File", style = MaterialTheme.typography.labelLarge)
                         }
-                        Text(
-                            text = if (importing) "Importing" else "Import",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        TextButton(
+                            onClick = { subscriptionDialogVisible = true },
+                            enabled = !importing,
+                            modifier = Modifier.height(42.dp),
+                        ) {
+                            Text("URL", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                },
+
             )
         }
 
@@ -219,6 +227,36 @@ fun ProfilesScreen(
                 )
             }
         }
+    }
+
+    if (subscriptionDialogVisible) {
+        AlertDialog(
+            onDismissRequest = { subscriptionDialogVisible = false },
+            title = { Text("Import subscription") },
+            text = {
+                OutlinedTextField(
+                    value = subscriptionUrl,
+                    onValueChange = { subscriptionUrl = it },
+                    label = { Text("HTTPS subscription URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val url = subscriptionUrl.trim()
+                        subscriptionDialogVisible = false
+                        subscriptionUrl = ""
+                        if (url.isNotEmpty()) onImportSubscription(url)
+                    },
+                    enabled = subscriptionUrl.isNotBlank() && !importing,
+                ) { Text("Import") }
+            },
+            dismissButton = {
+                TextButton(onClick = { subscriptionDialogVisible = false }) { Text("Cancel") }
+            },
+        )
     }
 
     renameTarget?.let { target ->
