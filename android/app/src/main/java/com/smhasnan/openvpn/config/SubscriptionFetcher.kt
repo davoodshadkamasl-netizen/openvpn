@@ -103,8 +103,38 @@ object SubscriptionFetcher {
         host.startsWith("[") || host.matches(Regex("(?i)(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")) ||
             host.contains(':')
 
-    private fun isPublicAddress(address: InetAddress): Boolean =
-        !address.isAnyLocalAddress && !address.isLoopbackAddress &&
-            !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
-            !address.isMulticastAddress
+    private fun isPublicAddress(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress ||
+            address.isLinkLocalAddress || address.isSiteLocalAddress ||
+            address.isMulticastAddress
+        ) return false
+
+        val bytes = address.address.map { it.toInt() and 0xff }
+        if (bytes.size == 4) {
+            val a = bytes[0]
+            val b = bytes[1]
+            val c = bytes[2]
+            return when {
+                a == 0 || a == 10 || a == 127 || a >= 224 -> false
+                a == 100 && b in 64..127 -> false
+                a == 169 && b == 254 -> false
+                a == 172 && b in 16..31 -> false
+                a == 192 && b == 168 -> false
+                a == 192 && b == 0 && c == 0 -> false
+                a == 192 && b == 0 && c == 2 -> false
+                a == 198 && b in 18..19 -> false
+                a == 198 && b == 51 && c == 100 -> false
+                a == 203 && b == 0 && c == 113 -> false
+                else -> true
+            }
+        }
+
+        // Only globally allocated unicast IPv6 (2000::/3) is accepted.
+        if (bytes.size == 16 && (bytes[0] and 0xe0) != 0x20) return false
+        // Documentation prefix 2001:db8::/32 is not globally routable.
+        if (bytes.size == 16 && bytes[0] == 0x20 && bytes[1] == 0x01 &&
+            bytes[2] == 0x0d && bytes[3] == 0xb8
+        ) return false
+        return bytes.size == 16
+    }
 }
