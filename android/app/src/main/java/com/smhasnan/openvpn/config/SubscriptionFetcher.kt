@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets
 object SubscriptionFetcher {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
-    private const val MAX_REDIRECTS = 0
     private const val USER_AGENT = "VANTIS-Subscription-Importer"
 
     suspend fun fetch(rawUrl: String): String = withContext(Dispatchers.IO) {
