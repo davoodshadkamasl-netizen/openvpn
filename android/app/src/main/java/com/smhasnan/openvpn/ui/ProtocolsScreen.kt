@@ -54,6 +54,7 @@ fun ProtocolsScreen(
             Triple("VMess", "Proxy protocol", "VMESS"),
             Triple("Trojan", "TLS-based proxy protocol", "TROJAN"),
             Triple("Shadowsocks", "Encrypted proxy protocol", "SHADOWSOCKS"),
+            Triple("Hysteria2", "QUIC-based proxy protocol", "HYSTERIA2"),
             Triple("WireGuard", "Modern VPN tunnel", "WIREGUARD"),
             Triple("OpenVPN", "Open-source VPN protocol", "OPENVPN"),
             Triple("WARP", "Cloudflare tunnel profile", "WARP"),
