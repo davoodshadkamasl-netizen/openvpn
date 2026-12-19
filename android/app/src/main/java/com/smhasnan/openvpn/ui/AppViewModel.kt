@@ -587,6 +587,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun importSubscriptionUrl(url: String) {
+        if (_importing.value) return
+        viewModelScope.launch {
+            _importing.value = true
+            val results = container.importer.importSubscriptionUrl(url)
+            container.profiles.refresh()
+            _importReport.value = ImportReport("Subscription", results)
+            val successes = results.filterIsInstance<ImportOutcome.Success>()
+            if (successes.size == 1 && results.size == 1) {
+                container.profiles.select(successes.first().profileId)
+            }
+            _importing.value = false
+        }
+    }
+
     fun dismissImportReport() {
         _importReport.value = null
     }
