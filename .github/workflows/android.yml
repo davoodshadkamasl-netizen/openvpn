@@ -131,33 +131,3 @@ jobs:
           name: sbom
           path: android/build/sbom/sbom.cdx.json
           if-no-files-found: error
-
-
-  release:
-    name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download signed APK
-        uses: actions/download-artifact@v8
-        with:
-          name: app-release
-          path: release
-
-      - name: Download SBOM
-        uses: actions/download-artifact@v8
-        with:
-          name: sbom
-          path: release
-
-      - name: Publish release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            release/app-release.apk
-            release/sbom.cdx.json
-          generate_release_notes: true
-          fail_on_unmatched_files: true
